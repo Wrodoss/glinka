@@ -1,0 +1,10 @@
+Glinka – proste modelowanie 3D
+
+Uruchomienie: otwórz plik Glinka.html w przeglądarce (Chrome, Edge, Firefox). Internet nie jest potrzebny.
+
+Zapis: Plik -> Zapisz projekt (plik .json trafia do folderu Pobrane). Wczytasz go przez Plik -> Otwórz / importuj.
+Projekt zapisuje się też sam w przeglądarce, ale ten zapis jest przypisany do tego pliku i tej przeglądarki, więc ważne projekty zapisuj do pliku.
+Eksport: Plik -> Eksport OBJ (do Blendera i innych programów; zawiera kolory, bez materiałów i tekstur).
+
+Skróty: G/R/S przesuń/obróć/skaluj, Shift+D kopiuj, Delete usuń, J połącz, A zaznacz wszystko, Ctrl+Z cofnij, Ctrl+Shift+Z ponów.
+Ramka: przytrzymaj i przeciągnij w trybie Obiekt lub Edycja.
