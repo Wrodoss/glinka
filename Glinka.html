@@ -4,18 +4,79 @@
 <title>Glinka – proste modelowanie 3D</title>
 <meta name="claude:search" content="Prosty modeler 3D w przeglądarce: bryły z edycją ścian, krawędzi i punktów, wyciąganie, uchwyty XYZ, osobny tryb gliny, kolorowanie i eksport OBJ.">
 <style>
-:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;box-sizing:border-box;--bg:#18191b;--p1:#212225;--p2:#2a2c30;--p3:#34373c;--ln:#3b3e44;--tx:#e8e9ec;--mu:#9b9fa8;--ac:#3b82f6;--acf:#1d3f7a;--sel:#8b5cf6}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:#1d1d1d;color:#e4e4e4;font:14px system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-div.bar{display:flex;gap:5px;padding:5px;background:#2b2b2b;flex-wrap:wrap;flex:none;align-items:center}
-button{font:inherit;color:#e4e4e4;background:#383838;border:1px solid #484848;border-radius:4px;padding:7px 10px;white-space:nowrap}
-button.on{background:#2d8ceb}
-canvas{flex:1;min-height:0;width:100%;touch-action:none}
-#side{background:#2b2b2b;padding:6px 10px;max-height:32%;overflow:auto;flex:none}
-label{display:grid;grid-template-columns:90px 1fr;margin:3px 0;align-items:center}input[type=range]{width:100%}
-#tools{flex-wrap:nowrap;overflow-x:auto}
+body{background:var(--bg);color:var(--tx);font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#app{display:grid;height:100%;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);grid-template-columns:auto minmax(0,1fr) 300px;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"menu menu menu" "modes modes modes" "tools stage side" "status status status"}
+#app.noside{grid-template-columns:auto minmax(0,1fr) 0}#app.noside #side{display:none}
+#menubar{grid-area:menu;display:flex;align-items:center;gap:2px;padding:3px 6px;background:var(--p1);border-bottom:1px solid var(--ln)}
+#menubar .brand{font-weight:700;letter-spacing:.3px;margin-right:10px;color:#fff}#menubar .sp{flex:1}
+#modes{grid-area:modes;display:flex;gap:2px;padding:4px 6px 0;background:var(--p1);border-bottom:1px solid var(--ln);overflow-x:auto}
+#tools{grid-area:tools;display:flex;flex-direction:column;gap:2px;width:74px;padding:6px 5px;background:var(--p1);border-right:1px solid var(--ln);overflow-y:auto;overflow-x:hidden}
+#side{grid-area:side;background:var(--p1);border-left:1px solid var(--ln);overflow-y:auto;overflow-x:hidden}
+#stage{grid-area:stage;position:relative;min-width:0;min-height:0;background:#1d1d1d}
+#status{grid-area:status;display:flex;gap:14px;align-items:center;padding:3px 10px;background:var(--p1);border-top:1px solid var(--ln);color:var(--mu);font-size:12px;overflow:hidden;white-space:nowrap}
+#status b{color:var(--tx);font-weight:600}#status .sp{flex:1}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:var(--tx);background:var(--p3);border:1px solid var(--ln);border-radius:5px;padding:5px 9px;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:6px;position:relative}
+button:hover:not(:disabled){background:#40444b}button:disabled{opacity:.38;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.on,button[aria-pressed=true]{background:var(--ac);border-color:#8db8ff;color:#fff;box-shadow:inset 0 0 0 1px #ffffff40}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#menubar button{border-color:transparent;background:transparent;padding:5px 8px}#menubar button:hover:not(:disabled){background:var(--p3)}
+#menubar button.mbtn[aria-expanded=true]{background:var(--p3)}
+#menubar button.on,#menubar button[aria-pressed=true]{background:var(--ac);border-color:#8db8ff}
+.mode{border-radius:6px 6px 0 0;border-bottom:none;background:transparent;border-color:transparent;padding:6px 12px;color:var(--mu)}
+.mode.on,.mode[aria-pressed=true]{background:var(--ac);color:#fff;box-shadow:none}
+#tools button{flex-direction:column;gap:1px;width:100%;padding:5px 2px 3px;font-size:10.5px;line-height:1.15;white-space:normal;text-align:center;background:transparent;border-color:transparent}
+#tools button span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#tools button:hover:not(:disabled){background:var(--p3)}
+#tools button.on,#tools button[aria-pressed=true]{background:var(--ac);border-color:#8db8ff}
+#tools .grp{font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--mu);text-align:center;margin:8px 0 2px;border-top:1px solid var(--ln);padding-top:6px}
+#tools .grp:first-child{margin-top:0;border:none;padding-top:0}
+details.sec{border-bottom:1px solid var(--ln)}details.sec>summary{list-style:none;cursor:pointer;padding:8px 10px;font-weight:600;font-size:12px;display:flex;align-items:center;gap:6px;color:#fff;user-select:none}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(-45deg);transition:transform .12s;margin-right:3px}
+details.sec[open]>summary::before{transform:rotate(45deg)}
+.sbody{padding:2px 10px 10px;display:flex;flex-direction:column;gap:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.grid2 button,.grid3 button,.sbody>button{justify-content:flex-start;min-width:0;white-space:normal;text-align:left;line-height:1.15}.grid2 button span,.grid3 button span{overflow:hidden;text-overflow:ellipsis}
+.hintp{color:var(--mu);font-size:12px}
+.row{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:6px}.row>span{color:var(--mu);font-size:12px}
+.row input[type=range]{width:100%;margin:0}.val{color:var(--mu);font-variant-numeric:tabular-nums;font-size:11.5px;text-align:right;min-width:34px}
+.num3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+input[type=number],input[type=text]{width:100%;min-width:0;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:4px;padding:4px 5px;font:inherit}
+input[type=color]{width:100%;height:30px;border:1px solid var(--ln);background:var(--bg);border-radius:4px;padding:2px}
+.outl{display:flex;flex-direction:column;gap:2px;max-height:210px;overflow-y:auto}
+.orow{display:flex;align-items:center;gap:2px;border-radius:5px;padding:1px 2px}.orow.on{background:var(--acf);outline:1px solid var(--ac)}
+.orow button{background:transparent;border-color:transparent;padding:3px}.orow .nm{flex:1;min-width:0;justify-content:flex-start;padding:3px 4px;gap:5px}.orow .nm span{overflow:hidden;text-overflow:ellipsis}
+.orow.dim .nm{opacity:.5}.orow .ic{width:17px;height:17px}.orow .nm .ic{color:var(--mu)}.orow.on .nm .ic{color:#fff}
+.orow input{padding:2px 4px}
+.pop{position:fixed;z-index:30;min-width:210px;background:var(--p2);border:1px solid #555a63;border-radius:8px;padding:4px;box-shadow:0 10px 30px #000a;display:flex;flex-direction:column;gap:1px;max-height:80vh;overflow:auto}
+.pop button{background:transparent;border-color:transparent;justify-content:flex-start;width:100%}.pop button:hover:not(:disabled){background:var(--p3)}
+.pop .key{margin-left:auto;color:var(--mu);font-size:11px;padding-left:14px}.pop hr{border:0;border-top:1px solid var(--ln);margin:3px 0;width:100%}
+.pop button[aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--ac)}
+#vtools{position:absolute;left:8px;top:8px;display:flex;gap:2px;background:#212225d9;border:1px solid var(--ln);border-radius:8px;padding:3px;backdrop-filter:blur(4px)}
+#vtools button{background:transparent;border-color:transparent;padding:5px}#vtools button:hover:not(:disabled){background:var(--p3)}
+#vtools button[aria-pressed=true]{background:var(--ac)}#vtools .sep{width:1px;background:var(--ln);margin:2px 3px}
+#vlabel{position:absolute;left:12px;top:56px;color:#c9ccd3;font-size:12px;pointer-events:none;text-shadow:0 1px 2px #000}
+#navg{position:absolute;right:8px;top:8px;width:96px;height:96px;touch-action:none}
+#hint{position:absolute;left:12px;bottom:8px;color:#c9ccd3;font-size:12px;pointer-events:none;text-shadow:0 1px 2px #000;max-width:70%}
+#msg{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);background:#101114ee;border:1px solid #5b6068;color:#fff;padding:7px 14px;border-radius:8px;max-width:86%;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+#msg.show{opacity:1}
+#tip{position:fixed;z-index:50;background:#0c0d0f;color:#fff;border:1px solid #5b6068;border-radius:6px;padding:5px 8px;font-size:12px;max-width:260px;pointer-events:none;display:none;box-shadow:0 4px 14px #000a}
+#tip b{display:block}#tip i{font-style:normal;color:#9fb6ff;margin-left:6px;font-size:11px}
+@media(max-width:860px){
+#app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) minmax(0,38vh) auto;grid-template-areas:"menu" "modes" "tools" "stage" "side" "status"}
+#app.noside{grid-template-rows:auto auto auto minmax(0,1fr) 0 auto}
+#tools{flex-direction:row;width:auto;padding:4px;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--ln)}
+#tools button{width:60px;flex:none}#tools .grp{writing-mode:vertical-rl;margin:0 2px;border-top:0;border-left:1px solid var(--ln);padding:0 0 0 4px;transform:rotate(180deg)}
+#side{border-left:0;border-top:1px solid var(--ln)}#navg{width:72px;height:72px;top:auto;bottom:6px}#vtools{flex-wrap:wrap;max-width:calc(100% - 16px)}#vlabel{top:auto;bottom:12px;left:12px}#hint{display:none}#menubar{overflow-x:auto}#menubar .brand{display:none}#menubar .mbtn span{display:none}#status .hide-s{display:none}
+}
 </style></head><body>
-<div class="bar" id="top"></div><div class="bar" id="tools"></div><canvas id="c"></canvas><div id="side"></div>
+<div id="app"><div id="menubar" role="menubar"></div><div id="modes" role="tablist"></div><div id="tools" role="toolbar" aria-label="Narzędzia trybu"></div>
+<div id="stage"><canvas id="c"></canvas><div id="vtools" role="toolbar" aria-label="Widok"></div><div id="vlabel"></div><svg id="navg" viewBox="-48 -48 96 96"></svg><div id="hint"></div><div id="msg" role="status"></div></div>
+<div id="side"></div><div id="status"></div></div><div id="tip"></div>
 <script>/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -37,7 +98,7 @@ else if(c.type==='walec'){m=prim('walec');m.v=m.v.map(p=>[p[0]*a*2,p[1]*b*2,p[2]
 return{v:m.v,f:m.f,fc:m.f.map(()=>c.color),pos:[...c.pos],rot:[...c.rot],scale:[1,1,1],smooth:c.type!=='walec'&&!c.sharp}}
 function prim(t){let v=[],f=[];const n=16;
 if(t==='kostka'){for(let i=0;i<8;i++)v.push([i&1?.5:-.5,i&2?.5:-.5,i&4?.5:-.5]);f=[[4,5,7,6],[1,0,2,3],[5,1,3,7],[0,4,6,2],[6,7,3,2],[0,1,5,4]]}
-else if(t==='płaszcz.'){v=[[-.7,0,.7],[.7,0,.7],[.7,0,-.7],[-.7,0,-.7]];f=[[0,1,2,3]]}
+else if(t==='płaszczyzna'){v=[[-.7,0,.7],[.7,0,.7],[.7,0,-.7],[-.7,0,-.7]];f=[[0,1,2,3]]}
 else if(t==='torus'||t==='rura'){const pr=t==='rura'?[[-.5,.5],[.5,.5],[.5,.35],[-.5,.35]]:[...Array(10).keys()].map(k=>{const a=k/10*Math.PI*2;return[Math.sin(a)*.18,.55+Math.cos(a)*.18]});pr.forEach(([y,r])=>{for(let i=0;i<n;i++){const a=i/n*Math.PI*2;v.push([Math.cos(a)*r,y,Math.sin(a)*r])}});pr.forEach((_,k)=>{for(let i=0;i<n;i++){const j=(i+1)%n,a=k*n,b=(k+1)%pr.length*n;f.push([a+i,b+i,b+j,a+j])}})}
 else if(t==='stożek'){for(let i=0;i<n;i++){const a=i/n*Math.PI*2;v.push([Math.cos(a)*.5,-.5,Math.sin(a)*.5])}v.push([0,.5,0]);for(let i=0;i<n;i++)f.push([i,n,(i+1)%n]);f.push([...Array(n).keys()])}
 else if(t==='kula'){const q=quadBox([1,1,1],8,p=>p.normalize().multiplyScalar(.6));v=q.v;f=q.f}
@@ -48,15 +109,17 @@ const last=(rings.length-1)*n,ids=[...Array(n).keys()];
 if(t==='walec')f.push(ids,ids.map(i=>last+i).reverse());else{const p=v.push([0,-.6,0],[0,.6,0])-2;ids.forEach(i=>{const j=(i+1)%n;f.push([p,i,j],[last+i,p+1,last+j])})}}
 return{v,f,fc:f.map(()=>'#b9bec6'),pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]}}
 st.objs.push(prim('kostka'));
-try{const s=JSON.parse(localStorage.glinka);if(s.objs)st=s}catch(e){}
-const store=()=>{try{localStorage.glinka=JSON.stringify(st)}catch(e){const d=document.getElementById('side');if(d)d.prepend('Automatyczny zapis się nie udał, zapisz projekt do pliku (Plik). ')}};
-const keep=()=>{redo=[];hist.push(JSON.stringify(st));if(hist.length>50)hist.shift()};
+try{st=parseProject(localStorage.glinka)}catch(e){}
+const store=()=>{try{localStorage.glinka=JSON.stringify(st)}catch(e){toast('Automatyczny zapis w przeglądarce się nie udał. Zapisz projekt do pliku (Plik → Zapisz projekt).')}};
+var batch=null;const keep=()=>{if(batch)return;redo=[];hist.push(JSON.stringify(st));if(hist.length>50)hist.shift()},undoKeep=()=>{if(!batch)hist.pop()};
 
 const canvas=$('c'),R=new T.WebGLRenderer({canvas,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new T.Scene();scene.background=new T.Color('#1d1d1d');
-const cam=new T.PerspectiveCamera(40,1,.1,100);let yaw=.6,pitch=.4,dist=6;
+const camP=new T.PerspectiveCamera(40,1,.05,3000),camO=new T.OrthographicCamera(-1,1,1,-1,-3000,3000);let cam=camP,yaw=.6,pitch=.4,dist=7,tgt=new T.Vector3(0,.4,0);
+const view={ortho:false,auto:false,name:'',grid:true,axes:true,xray:false,iso:null,pan:false,box:false};
 scene.add(new T.HemisphereLight(0xffffff,0x444455,.85));const sun=new T.DirectionalLight(0xffffff,.5);sun.position.set(3,4,5);scene.add(sun);
-scene.add(new T.GridHelper(6,12,0x555555,0x333333));
+const floorG=new T.Group(),axesG=new T.Group();floorG.add(new T.GridHelper(40,40,0x3c3c3c,0x2b2b2b));{const G2=new T.GridHelper(40,8,0x555555,0x555555);G2.position.y=.001;floorG.add(G2)}
+[[0xe5484d,[-20,.003,0],[20,.003,0]],[0x4a90ff,[0,.003,-20],[0,.003,20]],[0x5dd05a,[0,0,0],[0,20,0]]].forEach(([c,a,b])=>axesG.add(new T.Line(new T.BufferGeometry().setFromPoints([V3(a),V3(b)]),new T.LineBasicMaterial({color:c}))));scene.add(floorG,axesG);
 const root=new T.Group(),over=new T.Group(),giz=new T.Group();scene.add(root,over,giz);
 const AX=[[1,0,0],[0,1,0],[0,0,1]];
 AX.forEach((a,i)=>{const m=new T.MeshBasicMaterial({color:['#ff5252','#6ddc5a','#4a90ff'][i],depthTest:false});
@@ -66,12 +129,271 @@ g.quaternion.setFromUnitVectors(V3([0,1,0]),V3(a));giz.add(g)});
 
 function world(o){const m=new T.Matrix4();m.compose(V3(o.pos),new T.Quaternion().setFromEuler(new T.Euler(...o.rot.map(a=>a*Math.PI/180))),V3(o.scale));return m}
 const geo=(P,C)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));if(C)g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.computeVertexNormals();return g};
-const mat=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+const mat=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,transparent:view.xray,opacity:view.xray?.38:1,depthWrite:!view.xray});
+/* triangulacja ścian: czworokąty wybierają poprawną przekątną, wielokąty wklęsłe idą przez earcut */
+function triIdx(V,f){const n=f.length;if(n===3)return[[0,1,2]];let nx=0,ny=0,nz=0;for(let i=0;i<n;i++){const p=V[f[i]],q=V[f[(i+1)%n]];nx+=(p[1]-q[1])*(p[2]+q[2]);ny+=(p[2]-q[2])*(p[0]+q[0]);nz+=(p[0]-q[0])*(p[1]+q[1])}
+const dot=(a,b,c)=>{const p=V[f[a]],q=V[f[b]],r=V[f[c]],ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2],vx=r[0]-p[0],vy=r[1]-p[1],vz=r[2]-p[2];return(uy*vz-uz*vy)*nx+(uz*vx-ux*vz)*ny+(ux*vy-uy*vx)*nz};
+if(n===4){const d=(a,b)=>{const p=V[f[a]],q=V[f[b]];return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])},ok1=dot(0,1,2)>=0&&dot(0,2,3)>=0,ok2=dot(0,1,3)>=0&&dot(1,2,3)>=0;
+if(ok1&&(!ok2||d(0,2)<=d(1,3)))return[[0,1,2],[0,2,3]];if(ok2)return[[0,1,3],[1,2,3]];return[[0,1,2],[0,2,3]]}
+const ax=Math.abs(nx),ay=Math.abs(ny),az=Math.abs(nz),pr=f.map(k=>{const p=V[k];return ax>=ay&&ax>=az?new T.Vector2(p[1],p[2]):ay>=az?new T.Vector2(p[2],p[0]):new T.Vector2(p[0],p[1])}),sg=(ax>=ay&&ax>=az?nx:ay>=az?ny:nz)<0;
+let r;try{r=T.ShapeUtils.triangulateShape(pr,[])}catch(e){r=null}if(!r||!r.length){r=[];for(let k=1;k<n-1;k++)r.push([0,k,k+1])}
+return r.map(t=>{const w=dot(t[0],t[1],t[2]);return w<0?[t[0],t[2],t[1]]:t})}
 function solid(o,i){const m=solid0(o,i);copies(o).forEach(M=>{const c=new T.Mesh(m.geometry,m.material);c.matrixAutoUpdate=false;c.matrix.copy(M);m.add(c)});return m}
-function solid0(o,i){const P=[],C=[],map=[],E=[],Id=[];o.f.forEach((f,fi)=>{const c=new T.Color(o.fc[fi]);for(let k=1;k<f.length-1;k++){[f[0],f[k],f[k+1]].forEach(x=>{Id.push(x);P.push(...o.v[x]);const d=mode==='sculpt'&&o.mask?.length===o.v.length?1-.65*o.mask[x]:1;const u=o.vc?.length===o.v.length&&o.vc[x],cc=u?new T.Color(u):c;C.push(cc.r*d,cc.g*d,cc.b*d)});map.push(fi)}
+function solid0(o,i){const P=[],C=[],map=[],E=[],Id=[];o.f.forEach((f,fi)=>{const c=new T.Color(o.fc[fi]);for(const[ta,tb,tc]of triIdx(o.v,f)){[f[ta],f[tb],f[tc]].forEach(x=>{Id.push(x);P.push(...o.v[x]);const d=mode==='sculpt'&&o.mask?.length===o.v.length?1-.65*o.mask[x]:1;const u=o.vc?.length===o.v.length&&o.vc[x],cc=u?new T.Color(u):c;C.push(cc.r*d,cc.g*d,cc.b*d)});map.push(fi)}
 f.forEach((x,k)=>E.push(...o.v[x],...o.v[f[(k+1)%f.length]]))});
 const g=geo(P,C);if(o.smooth){const N=normals(o.v,o.f);g.setAttribute('normal',new T.Float32BufferAttribute(Id.flatMap(x=>N[x].toArray()),3))}const m=new T.Mesh(g,mat());m.matrixAutoUpdate=false;m.matrix.copy(world(o));m.userData={i,map};
 if(mode!=='sculpt'&&mode!=='paint'&&(mode==='edit'||o.f.length<600))m.add(new T.LineSegments(geo(E),new T.LineBasicMaterial({color:picked.has(o.id)&&mode!=='clay'?0x8b5cf6:0x222222})));return m}
+
+/* ===== IKONY SVG: jeden styl (siatka 24, linia 1.75, końce okrągłe) ===== */
+const CUBE='<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',TINT='fill="currentColor" fill-opacity=".4" stroke="none"';
+const ICONS={
+obj:CUBE,edit:'<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 4l16 16"/><circle cx="4" cy="4" r="1.6"/><circle cx="20" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/>',
+sculpt:'<path d="M3 18c4 0 5-3 9-3s5 3 9 3"/><path d="M12 3v8M9 8l3 3 3-3"/>',
+clay:'<path d="M5 14c-1.5-3 0-7 4-8 2-2 6-2 8 1 3 1 4 5 2 8-1 3-5 4-8 4s-5-1-6-5z"/>',
+paint:'<path d="M18 3l3 3-9 9-3-3z"/><path d="M9 12c-3 0-4 2-4 4 0 2-1 3-2 4 3 0 7 0 7-4"/>',
+undo:'<path d="M4 9h11a5 5 0 010 10H9"/><path d="M8 5L4 9l4 4"/>',redo:'<path d="M20 9H9a5 5 0 000 10h6"/><path d="M16 5l4 4-4 4"/>',
+snap:'<path d="M6 3v8a6 6 0 0012 0V3"/><path d="M6 7h4M14 7h4"/>',multi:'<rect x="3" y="3" width="12" height="12" rx="1.5"/><rect x="9" y="9" width="12" height="12" rx="1.5"/>',
+file:'<path d="M3 6a1 1 0 011-1h5l2 2h8a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>',
+'new':'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>',open:'<path d="M3 7a1 1 0 011-1h5l2 2h8a1 1 0 011 1v2"/><path d="M3 19l2.5-9H22l-2.5 9z"/>',
+save:'<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/>',export:'<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4 20h16"/>',
+select:'<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.5"/><path d="M9 9l6 2-2.5 1.5L11 15z"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+cube:CUBE,cylinder:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>',sphere:'<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3"/>',
+plane:'<path d="M2 18l4-11h16l-4 11z"/>',cone:'<path d="M12 3L5 18M12 3l7 15"/><ellipse cx="12" cy="18" rx="7" ry="3"/>',
+torus:'<ellipse cx="12" cy="12" rx="9" ry="6"/><path d="M7.5 12.5c1.5 1.8 7.5 1.8 9 0"/><path d="M8.8 11.4c1.5-1.3 5-1.3 6.4 0"/>',
+tube:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><ellipse cx="12" cy="6" rx="3.5" ry="1.4"/>',
+capsule:'<rect x="7" y="3" width="10" height="18" rx="5"/>',
+move:'<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+rotate:'<path d="M20 12a8 8 0 11-3-6.2"/><path d="M20 4v5h-5"/>',scale:'<rect x="4" y="10" width="10" height="10" rx="1"/><path d="M14 10l6-6M15 4h5v5"/>',
+boxsel:'<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 3"/>',
+copy:'<rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
+trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+join:'<path d="M3 8h8v8H3zM13 8h8v8h-8z"/><path d="M11 12h2"/>',
+group:'<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/>',
+ungroup:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M14 10l-4 4"/>',
+mirror:'<path d="M12 3v18" stroke-dasharray="2.5 2.5"/><path d="M9 7L3 17h6zM15 7l6 10h-6z"/>',
+align:'<path d="M4 3v18"/><rect x="7" y="6" width="12" height="4" rx="1"/><rect x="7" y="14" width="8" height="4" rx="1"/>',
+floor:'<path d="M3 20h18"/><rect x="6" y="4" width="12" height="9" rx="1"/><path d="M12 15v3M10 16.5l2 2 2-2"/>',
+reset:'<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>',apply:'<path d="M5 12.5l4.5 4.5L19 7"/>',
+origin:'<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
+face:CUBE+'<path d="M12 3l8 4.5-8 4.5-8-4.5z" '+TINT+'/>',edge:CUBE+'<path d="M12 12v9" stroke-width="3.6"/>',vert:CUBE+'<circle cx="12" cy="12" r="2.4" fill="currentColor"/>',
+extrude:'<rect x="5" y="14" width="14" height="6" rx="1"/><path d="M12 12V3M8.5 6.5L12 3l3.5 3.5"/>',
+inset:'<rect x="3" y="3" width="18" height="18" rx="1.5"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+loopcut:'<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M2 12h20"/>',
+bridge:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="16" y="4" width="5" height="16" rx="1"/><path d="M8 8h8M8 16h8"/>',
+merge:'<path d="M3 12h7M7 9l3 3-3 3M21 12h-7M17 9l-3 3 3 3"/>',dissolve:'<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M12 6v12" stroke-dasharray="2 2.5"/>',
+fill:'<path d="M12 4l8 6-3 9H7l-3-9z"/><path d="M12 4l8 6-3 9H7l-3-9z" '+TINT+'/>',
+loop:'<path d="M3 12c0 3 4 5 9 5s9-2 9-5-4-5-9-5-9 2-9 5z"/>',
+linked:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+grow:'<rect x="8" y="8" width="8" height="8"/><rect x="3" y="3" width="18" height="18" stroke-dasharray="2.5 2.5"/>',shrink:'<rect x="3" y="3" width="18" height="18"/><rect x="8" y="8" width="8" height="8" stroke-dasharray="2.5 2.5"/>',
+invert:'<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M3 3h18v18z" '+TINT+'/>',
+flipn:'<path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/>',recalc:'<path d="M3 17l9 4 9-4-9-4z"/><path d="M12 13V3M9 6l3-3 3 3"/>',
+bevel:'<path d="M4 4h11l5 5v11H4z"/>',split:'<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M12 3v18M3 12h18"/>',subdiv:'<rect x="3" y="3" width="18" height="18" rx="7"/><path d="M12 3v18M3 12h18"/>',
+smooth:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" '+TINT+'/>',flat:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 3L4 7.5v9L12 21z" '+TINT+'/>',
+separate:'<rect x="3" y="3" width="10" height="10" rx="1"/><rect x="11" y="11" width="10" height="10" rx="1" stroke-dasharray="3 2"/>',
+del:'<path d="M6 6l12 12M18 6L6 18"/>',selall:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12l3 3 5-6"/>',selnone:'<rect x="3" y="3" width="18" height="18" rx="2"/>',
+prop:'<circle cx="12" cy="12" r="9" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="3.5"/>',symx:'<path d="M12 3v18" stroke-dasharray="2.5 2.5"/><path d="M4 17c0-6 3-10 6-10M20 17c0-6-3-10-6-10"/>',
+bdraw:'<path d="M3 17c5 0 5-8 9-8s4 8 9 8"/><path d="M3 21h18"/>',bdeep:'<path d="M3 7c5 0 5 8 9 8s4-8 9-8"/><path d="M3 3h18"/>',
+bsmooth:'<path d="M3 12c3-4 6-4 9 0s6 4 9 0"/>',bflat:'<path d="M3 16c4 0 4-6 9-6s5 6 9 6"/><path d="M3 10h18" stroke-dasharray="3 2"/>',
+bgrab:'<path d="M3 19c5 0 6-8 9-8"/><path d="M12 11l6-6M13 5h5v5"/>',binflate:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M5 19l2-2"/>',
+bclay:'<path d="M3 20h18"/><path d="M6 20c0-6 3-9 6-9s6 3 6 9"/>',bpinch:'<path d="M4 4l8 8M20 4l-8 8M12 12v9"/>',bcrease:'<path d="M3 8h6l3 8 3-8h6"/>',
+bscrape:'<path d="M3 19h18"/><path d="M6 14l8-8 5 5-8 8z"/>',bmask:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12L12 3M3 20L20 3M12 21l9-9"/>',
+cut:'<circle cx="10" cy="12" r="7"/><circle cx="16" cy="12" r="5" stroke-dasharray="2.5 2"/>',sharp:'<path d="M12 3l9 9-9 9-9-9z"/>',soft:'<circle cx="12" cy="12" r="8.5"/>',
+brush:'<path d="M18 3l3 3-9 9-3-3z"/><path d="M9 12c-3 0-4 2-4 4 0 2-1 3-2 4 3 0 7 0 7-4"/>',
+erase:'<path d="M4 15l9-9 6 6-6 6H8z"/><path d="M12 20h8"/>',pick:'<path d="M15 3l6 6-3 3-6-6z"/><path d="M13 8L4 17v3h3l9-9"/>',
+bucket:'<path d="M5 11l6-7 8 8-6 7z"/><path d="M19 17c0 1.5-1 3-1 3s-1-1.5-1-3a1 1 0 012 0z"/>',
+persp:'<path d="M5 20L9 6h6l4 14z"/><path d="M9 6L7 20M15 6l2 14"/>',ortho:'<rect x="5" y="5" width="14" height="14"/>',
+vfront:CUBE+'<path d="M4 7.5L12 12v9l-8-4.5z" '+TINT+'/>',vright:CUBE+'<path d="M20 7.5L12 12v9l8-4.5z" '+TINT+'/>',vtop:CUBE+'<path d="M12 3l8 4.5-8 4.5-8-4.5z" '+TINT+'/>',
+vback:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" stroke-dasharray="3 2"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',vleft:CUBE+'<path d="M20 7.5L12 12v9l8-4.5z" stroke-dasharray="2 2"/>',vbottom:CUBE+'<path d="M4 16.5l8 4.5 8-4.5" stroke-width="3"/>',
+focus:'<circle cx="12" cy="12" r="3"/><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4"/>',
+isolate:'<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2.5"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+grid:'<path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18"/>',axes:'<path d="M5 19V5M5 19h14M5 19l8-8"/>',
+xray:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke-dasharray="2 2.5"/>',
+pan:'<path d="M7 11V6a1.5 1.5 0 013 0v5M10 11V4.5a1.5 1.5 0 013 0V11M13 11V6a1.5 1.5 0 013 0v7c0 4-2 7-5 7s-4-1.5-6-4l-2-3a1.5 1.5 0 012-2l3 2"/>',
+home:'<path d="M4 11l8-7 8 7v9H4z"/>',
+eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>',
+lock:'<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 018 0v3"/>',unlock:'<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 017.5-1.5"/>',
+array:'<rect x="3" y="8" width="5" height="8" rx="1"/><rect x="9.5" y="8" width="5" height="8" rx="1"/><rect x="16" y="8" width="5" height="8" rx="1"/>',
+panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',dot:'<circle cx="12" cy="12" r="3"/>'};
+const svgIcon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[n]||ICONS.dot}</svg>`;
+/* etykieta -> [ikona, opis, skrót]. Jedno miejsce prawdy dla ikon i podpowiedzi. */
+const META={
+Obiekt:['obj','Tryb Obiekt: całe obiekty – przesuwanie, obrót, skala, kopiowanie, łączenie','Tab'],Edycja:['edit','Tryb Edycja: ściany, krawędzie i punkty siatki','Tab'],Rzeźba:['sculpt','Tryb Rzeźba: pędzle deformujące siatkę'],Glinka:['clay','Tryb Glinka: miękkie bryły, które się zlewają'],Maluj:['paint','Tryb Maluj: kolory, tekstury i materiały'],
+Cofnij:['undo','Cofnij ostatnią zmianę','Ctrl+Z'],Ponów:['redo','Ponów cofniętą zmianę','Ctrl+Shift+Z'],Przyciąganie:['snap','Przyciąganie: przesuwanie co 0,1, obrót co 15°'],Wiele:['multi','Zaznaczanie wielu elementów naraz (jak Shift)'],
+'Zaznacz ramką':['boxsel','Zaznaczanie ramką: przeciągnij po widoku (albo Shift + przeciągnięcie)','B'],Przesuń:['move','Przesuwanie strzałkami XYZ albo wpisanymi wartościami','G'],Obróć:['rotate','Obracanie strzałkami XYZ albo wpisanymi stopniami','R'],Skaluj:['scale','Skalowanie strzałkami XYZ albo wpisanym mnożnikiem','S'],
+Dodaj:['plus','Dodaj nowy obiekt do sceny'],Kostka:['cube','Dodaj kostkę'],Walec:['cylinder','Dodaj walec'],Kula:['sphere','Dodaj kulę'],Płaszczyzna:['plane','Dodaj płaszczyznę'],Stożek:['cone','Dodaj stożek'],Torus:['torus','Dodaj torus'],Rura:['tube','Dodaj rurę'],Klocek:['cube','Dodaj klocek'],Pierścień:['torus','Dodaj pierścień'],Kapsuła:['capsule','Dodaj kapsułę'],
+Kopiuj:['copy','Kopiuj zaznaczone obiekty','Shift+D'],Usuń:['trash','Usuń zaznaczone obiekty','Delete'],Połącz:['join','Połącz zaznaczone obiekty w jeden (Join)','J'],Grupuj:['group','Grupuj: kliknięcie jednego zaznacza całą grupę'],Rozgrupuj:['ungroup','Rozdziel grupę'],
+'Lustro X':['mirror','Odbij obiekt względem jego środka po osi X'],'Lustro Y':['mirror','Odbij obiekt względem jego środka po osi Y'],'Lustro Z':['mirror','Odbij obiekt względem jego środka po osi Z'],
+'Wyrównaj X':['align','Ustaw zaznaczone obiekty w linii z ostatnio zaznaczonym (oś X)'],'Wyrównaj Y':['align','Ustaw zaznaczone obiekty w linii z ostatnio zaznaczonym (oś Y)'],'Wyrównaj Z':['align','Ustaw zaznaczone obiekty w linii z ostatnio zaznaczonym (oś Z)'],
+'Na podłogę':['floor','Opuść obiekt tak, by stał na podłodze'],'Zeruj obrót/skalę':['reset','Przywróć obrót 0° i skalę 1 (zmienia wygląd obiektu)'],'Zastosuj transformacje':['apply','Wpisz obrót i skalę w siatkę; obiekt wygląda tak samo, a wartości wracają do 0° i 1'],
+'Środek na geometrii':['origin','Środek obiektu w środku bryły'],'Środek na spodzie':['origin','Środek obiektu na spodzie bryły'],'Środek na boku X−':['origin','Środek obiektu na lewym boku (X−), przydatne do symetrii'],'Środek na boku X+':['origin','Środek obiektu na prawym boku (X+), przydatne do symetrii'],
+'Zamień na glinkę':['clay','Zamień zamkniętą siatkę w miękką glinkę'],'Zamień na siatkę':['edit','Zamień glinkę w siatkę do edycji'],'Zamień (remesh)':['grid','Kształt glinki się zmienił – otworzy podgląd remeshu (zmienia topologię)'],'Remesh…':['grid','Podgląd remeshu: nowa kwadratowa siatka o wybranej gęstości (zmienia topologię)'],'Zastosuj remesh':['apply','Zamień glinkę na nową siatkę. Źródło zostaje jako ukryty obiekt, Ctrl+Z cofa'],'Wróć do źródła':['undo','Przywróć siatkę sprzed remeshu (ukryte źródło)'],
+Punkt:['vert','Zaznaczaj punkty','1'],Krawędź:['edge','Zaznaczaj krawędzie','2'],Ściana:['face','Zaznaczaj ściany','3'],
+Wyciągnij:['extrude','Wysuń zaznaczone ściany (lub brzegowe krawędzie) o odległość z panelu','E'],'Wstaw ścianę':['inset','Wstaw mniejszą ścianę wewnątrz każdej zaznaczonej','I'],'Loop Cut':['loopcut','Tnie pętlę czworokątów przez zaznaczoną krawędź (liczba cięć w panelu)'],
+Bridge:['bridge','Połącz tunelem dwie zaznaczone ściany o tej samej liczbie punktów'],'Scal punkty':['merge','Scal zaznaczone punkty w jeden','M'],Rozpuść:['dissolve','Usuń zaznaczoną krawędź i połącz sąsiednie ściany'],Wypełnij:['fill','Zamknij otwór ścianą','F'],
+Duplikuj:['copy','Skopiuj zaznaczone ściany w obrębie siatki','Shift+D'],'Pętla krawędzi':['loop','Rozszerz zaznaczenie na całą pętlę krawędzi'],Połączone:['linked','Zaznacz całą połączoną geometrię','L'],Rozszerz:['grow','Rozszerz zaznaczenie o sąsiadów'],Zmniejsz:['shrink','Zmniejsz zaznaczenie o brzeg'],'Odwróć zaznaczenie':['invert','Zaznacz to, co nie jest zaznaczone'],
+'Odwróć normalne':['flipn','Odwróć kierunek zaznaczonych ścian (lub całej siatki)'],'Przelicz normalne':['recalc','Ustaw wszystkie ściany na zewnątrz bryły'],'Zaokrąglij krawędzie':['bevel','Sfazuj zaznaczone krawędzie (bez zaznaczenia: wszystkie); szerokość w panelu'],
+Zagęść:['split','Zagęść siatkę płasko, bez wygładzania (zaznaczone ściany albo cały obiekt)'],Subdivide:['subdiv','Zagęść i wygładź cały obiekt (Catmull-Clark)'],'Shade Smooth':['smooth','Gładkie cieniowanie (nie zmienia siatki)','H'],'Shade Flat':['flat','Płaskie cieniowanie (nie zmienia siatki)','H'],
+'Rozłącz zaznaczone':['separate','Przenieś zaznaczone ściany do nowego obiektu','P'],'Usuń zaznaczone':['del','Usuń zaznaczone elementy (ściany; przy punktach i krawędziach to, co je dotyka)','X'],'Zaznacz wszystko':['selall','Zaznacz wszystko','A'],Odznacz:['selnone','Odznacz wszystko'],
+Proporcjonalnie:['prop','Sąsiednie punkty idą łagodnie za zaznaczonymi (zasięg w panelu)'],'Symetria X':['symx','Ruch odbija się na drugiej stronie osi X (dla symetrycznych modeli)'],
+Wypukły:['bdraw','Pędzel: wypycha powierzchnię'],Wklęsły:['bdeep','Pędzel: wciska powierzchnię'],Wygładź:['bsmooth','Pędzel: wygładza nierówności'],Spłaszcz:['bflat','Pędzel: spłaszcza do średniej płaszczyzny'],Chwyć:['bgrab','Pędzel: chwyta i przeciąga fragment'],Napompuj:['binflate','Pędzel: pompuje wzdłuż normalnych'],Glina:['bclay','Pędzel: dokłada materiał jak glinę'],Ściśnij:['bpinch','Pędzel: ściąga do środka pędzla'],Bruzda:['bcrease','Pędzel: wycina wąską bruzdę'],Skrobak:['bscrape','Pędzel: zdrapuje wystające'],Maska:['bmask','Pędzel: chroni fragment przed rzeźbieniem'],
+'Odwróć działanie':['flipn','Pędzel działa odwrotnie (na komputerze także Ctrl)'],'Wyczyść maskę':['del','Usuń maskę z obiektu'],'Zagęść siatkę':['split','Dodaj punkty do rzeźbienia (2–3 razy przed rzeźbieniem prostych brył)'],'Lustro osi X':['symx','Pędzel działa symetrycznie po osi X'],
+'Nowa glinka':['plus','Następna bryła zacznie osobną glinkę'],Wycinaj:['cut','Ta bryła robi otwór w glince'],Lustro:['mirror','Bryła odbija się względem osi X'],'Ostre krawędzie':['sharp','Twarde łączenie i ostre rogi'],'Miękkie krawędzie':['soft','Miękkie łączenie i zaokrąglone rogi'],'Kopiuj bryłę':['copy','Skopiuj zaznaczoną bryłę'],'Usuń bryłę':['trash','Usuń zaznaczoną bryłę z glinki'],'Usuń glinkę':['trash','Usuń całą glinkę'],
+Pędzel:['brush','Maluj po powierzchni'],Gumka:['erase','Przywraca oryginalny kolor'],Pipeta:['pick','Pobierz kolor z modelu'],'Wypełnij ścianę':['face','Maluj całe ściany jednym kliknięciem'],'Wypełnij obiekt':['bucket','Wypełnij cały obiekt kolorem'],Symetria:['symx','Maluj symetrycznie po osi X'],
+Plastik:['sphere','Materiał: plastik'],Metal:['sphere','Materiał: metal'],Drewno:['sphere','Materiał: drewno'],Kamień:['sphere','Materiał: kamień'],Szkło:['sphere','Materiał: szkło'],Guma:['sphere','Materiał: guma'],GlinaMat:['sphere','Materiał: glina'],
+'Z pliku':['open','Wczytaj obrazek jako teksturę'],Cegły:['grid','Tekstura: cegły'],Słoje:['grid','Tekstura: słoje drewna'],Szachownica:['grid','Tekstura: szachownica'],'Usuń teksturę':['trash','Usuń teksturę z obiektu'],
+Perspektywa:['persp','Widok perspektywiczny','5'],Ortogonalny:['ortho','Widok ortogonalny (bez perspektywy)','5'],Przód:['vfront','Widok z przodu','Num 1'],Tył:['vback','Widok z tyłu','Ctrl+Num 1'],Prawo:['vright','Widok z prawej','Num 3'],Lewo:['vleft','Widok z lewej','Ctrl+Num 3'],Góra:['vtop','Widok z góry','Num 7'],Dół:['vbottom','Widok z dołu','Ctrl+Num 7'],
+Fokus:['focus','Wyśrodkuj widok na zaznaczeniu','.'],'Pokaż wszystko':['home','Dopasuj widok do całej sceny','Home'],Izoluj:['isolate','Pokaż tylko zaznaczone obiekty (ponowne kliknięcie przywraca resztę)','/'],Siatka:['grid','Pokaż / ukryj siatkę podłogi'],Osie:['axes','Pokaż / ukryj kolorowe osie X (czerwona), Y (zielona), Z (niebieska)'],Prześwietlenie:['xray','Przezroczyste bryły: widać i zaznaczysz też elementy z tyłu','Alt+Z'],'Przesuwanie widoku':['pan','Przeciąganie przesuwa widok (albo środkowy przycisk myszy / Alt, dwa palce)'],'Panel właściwości':['panel','Pokaż / ukryj prawy panel','N'],
+'Nowy projekt':['new','Nowy projekt z kostką'],'Otwórz / importuj':['open','Otwórz projekt .json albo zaimportuj model .obj'],'Zapisz projekt':['save','Zapisz projekt do pliku .json'],'Eksport OBJ':['export','Eksportuj model do .obj (kolory w wierzchołkach)'],
+Ukryj:['eye','Ukryj / pokaż obiekt'],Zablokuj:['unlock','Zablokuj / odblokuj obiekt']};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e}
+/* przycisk: ikona + podpis + podpowiedź; on = stan włączenia; o: icon,tip,key,en,iconOnly,text,cls */
+function B(to,label,fn,on,o={}){const m=META[label]||[],b=document.createElement('button');b.type='button';const icon=o.icon||m[0];
+b.innerHTML=(icon?svgIcon(icon):'')+(o.iconOnly?'':'<span>'+esc(o.text||label)+'</span>');if(o.cls)b.className=o.cls;
+b.dataset.tip=o.tip||m[1]||label;b.dataset.key=o.key||m[2]||'';b.dataset.name=label;b.setAttribute('aria-label',label);
+if(on!==undefined&&on!==null)b.setAttribute('aria-pressed',on?'true':'false');if(on)b.classList.add('on');if(o.en===false)b.disabled=true;
+b.onclick=e=>{tipHide();fn(e)};to.appendChild(b);return b}
+/* podpowiedzi: jeden mechanizm dla wszystkich przycisków */
+const tipEl=()=>document.getElementById('tip');let tipT=0;
+function tipHide(){clearTimeout(tipT);const t=tipEl();if(t)t.style.display='none'}
+document.addEventListener('pointerover',e=>{if(e.pointerType==='touch')return;const b=e.target.closest?.('[data-tip]');if(!b)return;clearTimeout(tipT);tipT=setTimeout(()=>{const t=tipEl(),r=b.getBoundingClientRect();t.innerHTML='<b>'+esc(b.dataset.name||'')+(b.dataset.key?'<i>'+esc(b.dataset.key)+'</i>':'')+'</b>'+esc(b.dataset.tip)+(b.disabled?'<br><i>(niedostępne teraz)</i>':'');t.style.display='block';
+const w=t.offsetWidth,h=t.offsetHeight;let x=r.right+8,y=r.top+r.height/2-h/2;if(x+w>innerWidth-4){x=Math.max(4,r.left+r.width/2-w/2);y=r.bottom+8}if(y+h>innerHeight-4)y=r.top-h-8;t.style.left=Math.max(4,x)+'px';t.style.top=Math.max(4,y)+'px'},350)});
+document.addEventListener('pointerout',e=>{if(e.target.closest?.('[data-tip]'))tipHide()});document.addEventListener('pointerdown',tipHide,true);
+/* ===== INTERFEJS: menu, tryby, paski narzędzi, panele, Outliner, status ===== */
+Object.assign(META,{Widoki:['vfront','Widoki: przód, tył, lewo, prawo, góra, dół'],'Modyfikator: Lustro X':['mirror','Modyfikator: odbicie na żywo po osi X'],'Modyfikator: Lustro Y':['mirror','Modyfikator: odbicie na żywo po osi Y'],'Modyfikator: Lustro Z':['mirror','Modyfikator: odbicie na żywo po osi Z'],'Modyfikator: Szereg +1':['array','Modyfikator: dodaj kopię w szeregu'],'Modyfikator: Szereg −1':['array','Modyfikator: usuń kopię z szeregu'],'Zastosuj modyfikatory':['apply','Wpisz modyfikatory w siatkę i sklej szew'],'Usuń modyfikatory':['trash','Usuń modyfikatory bez stosowania'],'Zamień na siatkę ':['edit','Zamień glinkę w siatkę do edycji']});
+const SEC={},clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),hp=t=>{const d=el('div','hintp');d.textContent=t;return d};
+var ex=.3,ins=.25,lcN=1,msgT=0,popEl=null,popAnchor=null;
+function toast(t){const m=$('msg');if(!m)return;m.textContent=t;m.classList.add('show');clearTimeout(msgT);msgT=setTimeout(()=>m.classList.remove('show'),4500)}
+function sect(parent,key,title,open,build){const d=el('details','sec'),s=el('summary');s.textContent=title;d.append(s);d.open=SEC[key]??open;d.addEventListener('toggle',()=>{SEC[key]=d.open});const b=el('div','sbody');d.append(b);build(b);parent.append(d);return b}
+function sl(p,name,min,max,step,val,set,o={}){const r=el('label','row'),n=el('span'),i=el('input'),v=el('span','val'),w=el('div');n.textContent=name;Object.assign(i,{type:'range',min,max,step,value:val});i.style.cssText='flex:1;min-width:0';w.style.cssText='display:flex;align-items:center;gap:6px;min-width:0';
+const show=()=>{v.textContent=(+i.value).toFixed(step<.1?2:step<1?1:0)+(o.unit||'')};show();let go=false;
+i.oninput=()=>{if(o.undo&&!go){keep();go=true}set(+i.value);show();if(o.live)draw(40)};i.onchange=()=>{go=false;if(o.live){draw();store()}if(o.done)o.done()};w.append(i,v);r.append(n,w);p.append(r);return i}
+function num3(p,name,vals,onSet,step=.1){const r=el('div','row'),n=el('span'),g=el('div','num3');n.textContent=name;vals.forEach((v,i)=>{const x=el('input');x.type='number';x.step=step;x.value=+(+v).toFixed(3);x.setAttribute('aria-label',name+' '+'XYZ'[i]);x.title='XYZ'[i];x.onchange=()=>{if(x.value!=='')onSet(i,+x.value)};g.append(x)});r.append(n,g);p.append(r)}
+const grpHead=(to,t)=>to.append(el('div','grp',esc(t)));
+const isMeshId=id=>!!st.objs.find(o=>o.id===id),anyGrp=()=>[...picked].some(id=>inf(id).grp);
+
+/* ---- menu rozwijane i podręczne ---- */
+function popClose(){popEl?.remove();popEl=null;popAnchor?.setAttribute?.('aria-expanded','false');popAnchor=null}
+function popup(anchor,items,side){popClose();const d=el('div','pop'),pt=!anchor.getBoundingClientRect;d.setAttribute('role','menu');if(!pt){anchor.setAttribute('aria-expanded','true');popAnchor=anchor}
+items.forEach(it=>{if(it.sep){d.append(el('hr'));return}const b=el('button');b.type='button';b.setAttribute('role',it.on!==undefined?'menuitemcheckbox':'menuitem');b.innerHTML=svgIcon(it.ic||(META[it.t]||[])[0]||'dot')+'<span>'+esc(it.t)+'</span>'+(it.k?'<span class="key">'+esc(it.k)+'</span>':'');
+if(it.on!==undefined)b.setAttribute('aria-checked',it.on?'true':'false');if(it.en===false)b.disabled=true;const tp=it.tip||(META[it.t]||[])[1];if(tp){b.dataset.tip=tp;b.dataset.name=it.t}b.onclick=()=>{tipHide();popClose();it.fn()};d.append(b)});
+document.body.append(d);popEl=d;const W=d.offsetWidth,H=d.offsetHeight;let x,y;if(pt){x=anchor.x;y=anchor.y}else{const r=anchor.getBoundingClientRect();if(side==='right'){x=r.right+6;y=r.top}else{x=r.left;y=r.bottom+3}}
+d.style.left=clamp(x,4,innerWidth-W-4)+'px';d.style.top=clamp(y,4,innerHeight-H-4)+'px'}
+document.addEventListener('pointerdown',e=>{if(popEl&&!popEl.contains(e.target)&&!(popAnchor&&popAnchor.contains(e.target)))popClose()},true);
+const toItems=l=>l.map(([t,fn])=>({t,fn,k:(META[t]||[])[2]}));
+const PRIMS=[['Kostka','kostka'],['Walec','walec'],['Kula','kula'],['Płaszczyzna','płaszczyzna'],['Stożek','stożek'],['Torus','torus'],['Rura','rura']],SHAPES=[['Kula','kula'],['Klocek','klocek'],['Walec','walec'],['Pierścień','pierścień'],['Stożek','stożek'],['Kapsuła','kapsuła']];
+function addPrim(t){keep();const o=prim(t);o.pos=[0,t==='płaszczyzna'?0:.5,0];o.id=uid();while(st.objs.some(q=>Math.abs(q.pos[0]-o.pos[0])<.8&&Math.abs(q.pos[2]-o.pos[2])<.8))o.pos[0]+=1.2;sel=st.objs.push(o)-1;picked=new Set([o.id]);mode='obj';sub=null;marks=[];update()}
+function addClay(type){keep();let g=fresh?undefined:(st.clay[csel]??st.clay.at(-1))?.g;if(g&&!free(g))g=undefined;fresh=false;csel=st.clay.push({g,type,pos:[!g&&st.clay.length?1.2:st.clay.length?.45:0,.6,0],size:[.5,.5,.5],rot:[0,0,0],color:'#e8a15a',k:.2})-1;update()}
+const primItems=()=>mode==='clay'?SHAPES.map(([t,k])=>({t,ic:META[t][0],tip:'Dodaj bryłę: '+t.toLowerCase()+' (dołącza do zaznaczonej glinki)',fn:()=>addClay(k)})):PRIMS.map(([t,k])=>({t,fn:()=>addPrim(k)}));
+function newProject(){keep();st={objs:[prim('kostka')],clay:[],dabs:[]};picked=new Set();sub=null;marks=[];sel=csel=-1;mode='obj';view.iso=null;update();frameAll()}
+function menuDefs(){const ed=mode==='edit',ob=mode==='obj';return[
+['Plik',()=>[{t:'Nowy projekt',fn:newProject},{t:'Otwórz / importuj',fn:openFile},{sep:1},{t:'Zapisz projekt',fn:saveProj,en:!!dl},{t:'Eksport OBJ',fn:save,en:!!dl}]],
+['Akcje',()=>[{t:'Cofnij',fn:()=>step(false),k:'Ctrl+Z',en:hist.length>0},{t:'Ponów',fn:()=>step(true),k:'Ctrl+Shift+Z',en:redo.length>0},{sep:1},{t:'Zaznacz wszystko',fn:selAll,k:'A',en:ob||ed},{t:'Odznacz',fn:selNone,k:'Alt+A',en:ob||ed},{t:'Odwróć zaznaczenie',fn:invert,en:ed},{sep:1},{t:'Kopiuj',fn:dup,k:'Shift+D',en:ob&&picked.size>0},{t:'Usuń',ic:'trash',fn:ob?removePicked:removeSel,k:'Delete',en:(ob&&picked.size>0)||(ed&&marks.length>0)}]],
+['Widok',()=>[{t:view.ortho?'Perspektywa':'Ortogonalny',fn:()=>{view.ortho=!view.ortho;view.auto=false;view.name='';ui()},k:'Num 5'},{sep:1},...['Przód','Tył','Prawo','Lewo','Góra','Dół'].map(t=>({t,fn:()=>setView(t),k:META[t][2]})),{sep:1},{t:'Fokus',fn:focusSel,k:'.'},{t:'Pokaż wszystko',fn:frameAll,k:'Home'},{t:'Izoluj',fn:isolate,k:'/',on:!!view.iso},{sep:1},{t:'Siatka',fn:()=>{view.grid=!view.grid;applyView()},on:view.grid},{t:'Osie',fn:()=>{view.axes=!view.axes;applyView()},on:view.axes},{t:'Prześwietlenie',fn:toggleXray,k:'Alt+Z',on:view.xray},{t:'Panel właściwości',fn:togglePanel,k:'N',on:!$('app').classList.contains('noside')}]],
+...(ob||mode==='clay'?[['Dodaj',primItems]]:[])]}
+function togglePanel(){$('app').classList.toggle('noside');ui()}
+function buildMenubar(mb){mb.append(el('div','brand','Glinka'));menuDefs().forEach(([n,f])=>{const b=el('button','mbtn');b.type='button';b.innerHTML=svgIcon({Plik:'file',Akcje:'select',Widok:'eye',Dodaj:'plus'}[n])+'<span>'+n+'</span>';b.dataset.tip={Plik:'Nowy projekt, otwieranie, zapis i eksport',Akcje:'Cofnij, ponów, zaznaczanie, kopiowanie, usuwanie',Widok:'Projekcja, widoki, fokus, izolacja, siatka, osie',Dodaj:'Dodaj nowy obiekt lub bryłę'}[n];b.dataset.name=n;b.setAttribute('aria-label',n);b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false');b.onclick=e=>{if(popAnchor===b)return popClose();popup(b,f())};mb.append(b)});mb.append(el('span','sp'));
+B(mb,'Cofnij',()=>step(false),undefined,{iconOnly:1,en:hist.length>0});B(mb,'Ponów',()=>step(true),undefined,{iconOnly:1,en:redo.length>0});B(mb,'Przyciąganie',()=>{snap=!snap;ui()},snap,{iconOnly:1});
+if(mode==='obj'||mode==='edit')B(mb,'Wiele',()=>{multi=!multi;ui()},multi,{iconOnly:1});B(mb,'Panel właściwości',togglePanel,!$('app').classList.contains('noside'),{iconOnly:1})}
+const MODES=[['obj','Obiekt'],['edit','Edycja'],['sculpt','Rzeźba'],['clay','Glinka'],['paint','Maluj']];
+function setMode(m){if(m===mode)return;mode=m;sub=null;marks=[];popClose();if(m==='sculpt'&&sel<0){const id=[...picked].find(isMeshId);if(id)sel=st.objs.findIndex(o=>o.id===id)}if(m==='clay'&&csel<0){const g=[...picked].find(id=>group(id).length);if(g)csel=st.clay.findIndex(c=>c.g===g)}update()}
+function buildModes(m){MODES.forEach(([k,t])=>{const b=B(m,t,()=>setMode(k),mode===k,{cls:'mode'});b.setAttribute('role','tab');b.setAttribute('aria-selected',mode===k?'true':'false')})}
+
+/* ---- lewy pasek narzędzi bieżącego trybu ---- */
+function buildTools(t){const xf=()=>[['move','Przesuń'],['rotate','Obróć'],['scale','Skaluj']].forEach(([k,n])=>B(t,n,()=>{tool=k;ui()},tool===k));
+const boxb=()=>B(t,'Zaznacz ramką',()=>{view.box=!view.box;ui()},view.box),nm=marks.length>0;
+if(mode==='obj'){grpHead(t,'Narzędzia');boxb();xf();grpHead(t,'Obiekt');B(t,'Dodaj',e=>popup(e.currentTarget,primItems(),'right'));B(t,'Kopiuj',dup,undefined,{en:picked.size>0});B(t,'Usuń',removePicked,undefined,{en:picked.size>0});B(t,'Połącz',join,undefined,{en:picked.size>1});grpHead(t,'Grupa');B(t,'Grupuj',group2,undefined,{en:picked.size>1});B(t,'Rozgrupuj',ungroup,undefined,{en:anyGrp()})}
+if(mode==='edit'){grpHead(t,'Zaznaczaj');[['vert','Punkt'],['edge','Krawędź'],['face','Ściana']].forEach(([e,n])=>B(t,n,()=>setElem(e),elem===e));grpHead(t,'Narzędzia');boxb();xf();
+grpHead(t,'Dodaj geometrię');B(t,'Wyciągnij',()=>grow(ex),undefined,{en:nm});B(t,'Wstaw ścianę',()=>grow(ins,true),undefined,{en:nm});B(t,'Loop Cut',loopCut,undefined,{en:nm});B(t,'Bridge',bridge,undefined,{en:nm});B(t,'Zaokrąglij krawędzie',bevel);B(t,'Wypełnij',fill);B(t,'Duplikuj',dupGeo,undefined,{en:nm});
+grpHead(t,'Edytuj');B(t,'Scal punkty',mergeV,undefined,{en:nm});B(t,'Rozpuść',dissolve,undefined,{en:nm});B(t,'Zagęść',()=>divide(false));B(t,'Subdivide',()=>divide(true));B(t,'Rozłącz zaznaczone',separate,undefined,{en:nm});B(t,'Usuń zaznaczone',removeSel,undefined,{en:nm})}
+if(mode==='sculpt'){grpHead(t,'Pędzle');[['wypukły','Wypukły'],['wklęsły','Wklęsły'],['gładź','Wygładź'],['płaski','Spłaszcz'],['chwyć','Chwyć'],['inflate','Napompuj'],['clay','Glina'],['pinch','Ściśnij'],['crease','Bruzda'],['scrape','Skrobak'],['mask','Maska']].forEach(([k,n])=>B(t,n,()=>{brush.type=k;ui()},brush.type===k))}
+if(mode==='clay'){grpHead(t,'Narzędzia');xf();grpHead(t,'Bryły');B(t,'Nowa glinka',()=>{fresh=!fresh;if(fresh)csel=-1;ui()},fresh);SHAPES.forEach(([n,k])=>B(t,n,()=>addClay(k),undefined,{tip:'Dodaj bryłę: '+n.toLowerCase()}))}
+if(mode==='paint'){grpHead(t,'Narzędzia');[['brush','Pędzel'],['erase','Gumka'],['pick','Pipeta'],['face','Wypełnij ścianę'],['all','Wypełnij obiekt']].forEach(([k,n])=>B(t,n,()=>{pb.tool=k;ui()},pb.tool===k));grpHead(t,'Opcje');B(t,'Symetria',()=>{pb.sym=!pb.sym;ui()},pb.sym)}}
+function setElem(e){if(e===elem)return;const S=new Map();[...new Set(marks.map(m=>m.o))].forEach(id=>{const o=byId(id);if(o)S.set(id,vset(o))});elem=e;marks=[];S.forEach((s,id)=>{const o=byId(id);if(s.size)marks.push(...pickV(o,s))});sub=marks.at(-1)||null;update()}
+
+/* ---- Outliner ---- */
+function pickFromList(id,add){if(!free(id))return toast('Ten obiekt jest ukryty albo zablokowany.');
+if(mode==='clay'){if(isMeshId(id))return toast('To siatka. Przełącz na tryb Obiekt albo zamień ją na glinkę.');picked=new Set([id]);csel=st.clay.findIndex(c=>c.g===id);update();return}
+choose(id,add);sel=st.objs.findIndex(o=>picked.has(o.id)&&o.id===id);if(sel<0)sel=st.objs.findIndex(o=>picked.has(o.id));if(mode==='edit'||mode==='obj'){sub=null;marks=[]}update()}
+function renameRow(id,row,btn){const i=el('input');i.type='text';i.value=inf(id).name;i.setAttribute('aria-label','Nazwa obiektu');row.replaceChild(i,btn);i.focus();i.select();let done=false;const fin=ok=>{if(done)return;done=true;const v=i.value.trim();if(ok&&v&&v!==inf(id).name){keep();inf(id).name=v}update()};i.onkeydown=e=>{if(e.key==='Enter')fin(true);if(e.key==='Escape')fin(false)};i.onblur=()=>fin(true)}
+function outlinerUI(b){const ids=allIds();if(!ids.length){b.append(hp('Scena jest pusta. Dodaj obiekt z menu Dodaj.'));return}
+if(mode==='obj'){const g=el('div','grid2');B(g,'Zaznacz wszystko',selAll);B(g,'Odznacz',selNone,undefined,{en:picked.size>0});b.append(g)}
+const list=el('div','outl');list.setAttribute('role','list');ids.forEach(id=>{const m=inf(id),isM=isMeshId(id),row=el('div','orow'+(picked.has(id)?' on':'')+((m.hidden||(view.iso&&!view.iso.has(id)))?' dim':''));row.setAttribute('role','listitem');
+const nb=B(row,m.name,e=>pickFromList(id,e.shiftKey||e.ctrlKey||e.metaKey||multi),undefined,{icon:isM?'obj':'clay',cls:'nm',tip:(isM?'Siatka':'Glinka')+': kliknij, by zaznaczyć (Shift: dodaj do zaznaczenia). Dwuklik: zmień nazwę.',text:m.name});nb.ondblclick=()=>renameRow(id,row,nb);
+if(m.grp)row.append(Object.assign(el('span','',svgIcon('group')),{title:'Należy do grupy'}));
+B(row,m.hidden?'Pokaż obiekt':'Ukryj obiekt',()=>{keep();m.hidden=!m.hidden;picked.delete(id);sub=null;update()},undefined,{iconOnly:1,icon:m.hidden?'eyeoff':'eye',tip:m.hidden?'Ukryty. Kliknij, by pokazać obiekt.':'Widoczny. Kliknij, by ukryć obiekt (nie jest rysowany ani eksportowany).'});
+B(row,m.locked?'Odblokuj obiekt':'Zablokuj obiekt',()=>{keep();m.locked=!m.locked;picked.delete(id);sub=null;update()},undefined,{iconOnly:1,icon:m.locked?'lock':'unlock',tip:m.locked?'Zablokowany. Kliknij, by odblokować.':'Odblokowany. Kliknij, by zablokować (nie da się zaznaczyć ani edytować).'});list.append(row)});b.append(list)}
+
+/* ---- prawy panel ---- */
+function xformUI(b){const ids=[...picked].filter(id=>isMeshId(id)||group(id).length);if(!ids.length){b.append(hp('Zaznacz obiekt, aby wpisać jego położenie, obrót i skalę.'));return}
+const act=byId([...picked].find(isMeshId)),c=center();num3(b,'Położenie',c.toArray(),(i,v)=>{keep();const d=[0,0,0];d[i]=v-center().getComponent(i);ids.forEach(id=>shift(id,d));update()});
+if(act){num3(b,'Obrót (°)',act.rot,(i,v)=>{keep();const d=v-act.rot[i];picked.forEach(id=>{const o=byId(id);if(o)o.rot[i]+=d;else group(id).forEach(s=>s.rot[i]+=d)});update()},snap?15:1);
+num3(b,'Skala',act.scale,(i,v)=>{keep();const r=clamp(v,.01,50)/act.scale[i];picked.forEach(id=>{const o=byId(id);if(o)o.scale[i]=clamp(o.scale[i]*r,.01,50)});update()},.1)}
+if(ids.length>1)b.append(hp('Wpisana wartość przesuwa wszystkie zaznaczone o tę samą różnicę (skala: o ten sam mnożnik).'));else if(!act)b.append(hp('Obrót i skalę glinki zmieniają strzałki albo ustawienia jej brył w trybie Glinka.'))}
+function ensureMod(o){return o.mod??=newMod(o)}
+function newMod(o){let w=1;try{const b=bounds(o.id);if(!b.isEmpty())w=Math.max(.1,b.max.x-b.min.x+.05)}catch(e){}return{mx:false,my:false,mz:false,n:1,d:[w,0,0]}}
+function applyTAll(){const L=[...picked].map(byId).filter(Boolean);if(L.some(o=>o.mod))return toast('Najpierw zastosuj modyfikatory, potem transformacje.');keep();L.forEach(applyT);update()}
+function modUI(b){const L=[...picked].map(byId).filter(Boolean);if(!L.length){b.append(hp('Modyfikatory działają na siatkach. Zaznacz siatkę.'));return}const m=L[0].mod||newMod(L[0]),g=el('div','grid3');
+['x','y','z'].forEach(a=>B(g,'Modyfikator: Lustro '+a.toUpperCase(),()=>{const v=!m['m'+a];setMod(mm=>mm['m'+a]=v)},!!m['m'+a],{text:'Lustro '+a.toUpperCase(),tip:'Modyfikator: odbija siatkę na żywo po osi '+a.toUpperCase()+' względem środka obiektu. Przepis na symetrię: zrób połowę, ustaw środek na boku, włącz Lustro, Zastosuj.'}));b.append(g);
+sl(b,'Szereg (kopie)',1,12,1,m.n,v=>L.forEach(o=>ensureMod(o).n=v),{undo:1,live:1,done:()=>update()});num3(b,'Odstęp',m.d,(i,v)=>{keep();L.forEach(o=>ensureMod(o).d[i]=v);update()});
+if(L.some(o=>o.mod)){const g2=el('div','grid2');B(g2,'Zastosuj modyfikatory',applyMods);B(g2,'Usuń modyfikatory',()=>{keep();L.forEach(o=>delete o.mod);update()});b.append(g2)}}
+function objPanels(side){sect(side,'xf','Transformacja',true,xformUI);
+sect(side,'org','Wyrównanie i odbicie',false,b=>{const g=el('div','grid3'),n=picked.size;['X','Y','Z'].forEach((a,i)=>B(g,'Lustro '+a,()=>mirrorObj(i),undefined,{en:n>0}));['X','Y','Z'].forEach((a,i)=>B(g,'Wyrównaj '+a,()=>align(i),undefined,{en:n>1,tip:n>1?undefined:'Zaznacz co najmniej dwa obiekty. Wyrównuje do ostatnio zaznaczonego.'}));b.append(g);
+const g2=el('div','grid2');B(g2,'Na podłogę',floor,undefined,{en:n>0});B(g2,'Zeruj obrót/skalę',resetT,undefined,{en:n>0});B(g2,'Zastosuj transformacje',applyTAll,undefined,{en:[...picked].some(isMeshId)});b.append(g2)});
+sect(side,'orig','Środek obiektu',false,b=>{const g=el('div','grid2'),en=[...picked].some(isMeshId);b.append(hp('Od środka zależy obrót, skala i lustro.'));[['Środek na geometrii',()=>origin(false),'Geometria'],['Środek na spodzie',()=>origin(true),'Spód'],['Środek na boku X−',()=>origin('xmin'),'Lewy bok'],['Środek na boku X+',()=>origin('xmax'),'Prawy bok']].forEach(([l,f,t])=>B(g,l,f,undefined,{en,text:t}));b.append(g)});
+sect(side,'mods','Modyfikatory',false,modUI);
+sect(side,'shade','Cieniowanie',false,b=>{const g=el('div','grid2'),L=[...picked].map(byId).filter(Boolean);B(g,'Shade Smooth',()=>shade(true),undefined,{en:L.length>0});B(g,'Shade Flat',()=>shade(false),undefined,{en:L.length>0});b.append(g);b.append(hp('Zmienia tylko wygląd, nie siatkę.'))});
+sect(side,'conv','Konwersja',false,b=>convUI(b,picked.size===1?[...picked][0]:null))}
+function editPanels(side){if([...picked].some(id=>group(id).length)){const b=el('div','sbody');b.append(hp('Zaznaczona jest glinka – jej ścian nie da się edytować.'));const c=[...picked].find(id=>group(id).length);B(b,'Zamień na siatkę',()=>requestConvert(c));side.append(b)}
+sect(side,'sel','Zaznaczanie',true,b=>{const g=el('div','grid2'),SH={'Zaznacz wszystko':'Wszystko',Odznacz:'Nic','Odwróć zaznaczenie':'Odwróć','Pętla krawędzi':'Pętla'};['Zaznacz wszystko','Odznacz','Odwróć zaznaczenie','Pętla krawędzi','Połączone','Rozszerz','Zmniejsz'].forEach(l=>B(g,l,{'Zaznacz wszystko':selAll,Odznacz:selNone,'Odwróć zaznaczenie':invert,'Pętla krawędzi':edgeLoop,Połączone:()=>spread(true),Rozszerz:()=>spread(false),Zmniejsz:shrink}[l],undefined,{en:l==='Zaznacz wszystko'||l==='Odwróć zaznaczenie'||marks.length>0,text:SH[l]}));b.append(g)});
+sect(side,'xfe','Transformacja zaznaczenia',true,b=>{b.append(hp('Narzędzie: '+{move:'Przesuń',rotate:'Obróć',scale:'Skaluj'}[tool]+'. Przeciągnij strzałkę gizma albo wpisz wartości.'));numericUI(b);const g=el('div','grid2');B(g,'Proporcjonalnie',()=>{prop=!prop;ui()},prop);B(g,'Symetria X',()=>{msym=!msym;ui()},msym);b.append(g);if(prop)sl(b,'Zasięg',.1,2.5,.05,prad,v=>prad=v)});
+sect(side,'tp','Parametry narzędzi',true,b=>{sl(b,'Wyciągnij',-1,2,.05,ex,v=>ex=v);sl(b,'Wstaw ścianę',.05,.9,.05,ins,v=>ins=v);sl(b,'Loop Cut: cięcia',1,10,1,lcN,v=>lcN=v);sl(b,'Zaokrąglenie',.02,.3,.01,bw,v=>bw=v);b.append(hp('Wartości działają przy następnym użyciu narzędzia (przyciski po lewej lub skróty).'))});
+sect(side,'nrm','Normalne i cieniowanie',false,b=>{const g=el('div','grid2'),on=!!(cur()||st.objs[sel]);B(g,'Odwróć normalne',flip,undefined,{en:on});B(g,'Przelicz normalne',recalc,undefined,{en:on});B(g,st.objs[sel]?.smooth?'Shade Flat':'Shade Smooth',()=>shade(),undefined,{en:on});b.append(g)})}
+function numericUI(b){const def=tool==='scale'?1:0,row=el('div','num3');const inp=['X','Y','Z'].map(a=>{const i=el('input');i.type='number';i.step=.1;i.value=def;i.setAttribute('aria-label',a);i.placeholder=a;row.append(i);return i});b.append(row);
+const lab={move:'Przesuń o',rotate:'Obróć o (°)',scale:'Skaluj ×'}[tool];B(b,{move:'Przesuń',rotate:'Obróć',scale:'Skaluj'}[tool],()=>{const L=grabVerts();if(!L.length)return note('Najpierw coś zaznacz.');const n=inp.map(i=>i.value===''||!isFinite(+i.value)?def:+i.value);keep();
+const q=new T.Quaternion().setFromEuler(new T.Euler(...n.map(a=>a*Math.PI/180)));applyVerts(L,d=>tool==='rotate'?d.applyQuaternion(q):tool==='scale'?d.multiply(V3(n)):d.add(V3(n)));update()},undefined,{text:lab,en:marks.length>0})}
+function sculptPanels(side){sect(side,'br','Pędzel',true,b=>{[['Rozmiar','r',.08,1.2],['Siła','s',.1,1],['Twardość','h',0,.9]].forEach(([t,k,a,c])=>sl(b,t,a,c,.02,brush[k]||0,v=>brush[k]=v));const g=el('div','grid2');B(g,'Odwróć działanie',()=>{brush.inv=!brush.inv;ui()},brush.inv);B(g,'Lustro osi X',()=>{brush.mirror=!brush.mirror;ui()},brush.mirror);b.append(g)});
+sect(side,'brm','Siatka i maska',true,b=>{const g=el('div','grid2');B(g,'Zagęść siatkę',()=>divide(false));B(g,'Wyczyść maskę',()=>{const o=st.objs[sel];if(o?.mask){keep();delete o.mask;update()}},undefined,{en:!!st.objs[sel]?.mask});b.append(g);b.append(hp('Przed rzeźbieniem zagęść siatkę 2–3 razy. Maska chroni zaznaczony fragment i znika po zmianie liczby punktów. Dotknięcie glinki pędzlem zamienia ją w siatkę (Cofnij przywraca glinkę).'))})}
+function clayPanels(side){const s=st.clay[csel];
+sect(side,'cs','Wybrana bryła',true,b=>{if(!s){b.append(hp('Dodaj bryłę z lewego paska albo dotknij glinki w widoku.'));return}
+const g=el('div','grid2');B(g,'Wycinaj',()=>{keep();s.sub=!s.sub;update()},!!s.sub);B(g,'Lustro',()=>{keep();s.mirror=!s.mirror;update()},!!s.mirror);B(g,s.sharp?'Miękkie krawędzie':'Ostre krawędzie',()=>{keep();s.sharp=!s.sharp;s.k=s.sharp?0:.2;update()},!!s.sharp);B(g,'Kopiuj bryłę',()=>{keep();const n=JSON.parse(JSON.stringify(s));n.pos[0]+=.3;csel=st.clay.push(n)-1;update()});b.append(g);
+const c=el('input');c.type='color';c.value=s.color;c.setAttribute('aria-label','Kolor bryły');c.onchange=()=>{keep();s.color=c.value;update()};b.append(c);
+sl(b,'Miękkość',0,.6,.01,s.k,v=>s.k=v,{undo:1,live:1});if(['klocek','walec','stożek'].includes(s.type))sl(b,'Zaokrąglenie',0,1,.05,s.round??(s.type==='stożek'?.25:.2),v=>s.round=v,{undo:1,live:1});
+['X','Y','Z'].forEach((a,i)=>sl(b,'Rozmiar '+a,.05,1.2,.01,s.size[i],v=>s.size[i]=v,{undo:1,live:1}));['X','Y','Z'].forEach((a,i)=>sl(b,'Obrót '+a,-180,180,snap?15:1,s.rot[i],v=>s.rot[i]=v,{undo:1,live:1,unit:'°'}));B(b,'Usuń bryłę',()=>{keep();st.clay.splice(csel,1);csel=-1;update()})});
+sect(side,'cg','Cała glinka',true,b=>{const g=csel>=0&&st.clay[csel]?.g,gg=el('div','grid2');convUI(b,g);B(gg,'Usuń glinkę',()=>{keep();st.clay=st.clay.filter(x=>x.g!==g);st.dabs=st.dabs.filter(d=>d.g!==g);picked.delete(g);csel=-1;update()},undefined,{en:!!g});b.append(gg);b.append(hp('„Wycinaj” robi otwór w tej samej glince.'))})}
+function paintPanels(side){sect(side,'pc','Kolor i pędzel',true,b=>{const c=el('input');c.type='color';c.value=color;c.setAttribute('aria-label','Kolor farby');c.onchange=()=>color=c.value;b.append(c);
+sl(b,'Rozmiar',.04,.8,.01,pb.r,v=>pb.r=v);sl(b,'Krycie',.05,1,.01,pb.a,v=>pb.a=v);sl(b,'Twardość',0,.95,.01,pb.h,v=>pb.h=v);b.append(hp('Siatka jest malowana po punktach: prostą kostkę warto wcześniej zagęścić (tryb Edycja → Zagęść).'))});
+const id=paintId&&allIds().includes(paintId)?paintId:[...picked][0]||allIds()[0];if(!id)return;const q=()=>inf(id).mat??={rough:.7,metal:0};
+sect(side,'pm','Materiał: '+inf(id).name,true,b=>{const g=el('div','grid3');Object.entries(PRESETS).forEach(([n,p])=>B(g,n==='Glina'?'GlinaMat':n,()=>{keep();const{c,...m}=p;inf(id).mat={...m};if(c){const k=color;color=c;fill1(id);color=k}update()},undefined,{text:n}));b.append(g);
+[['Szorstkość','rough',.7],['Metaliczność','metal',0],['Krycie mat.','opacity',1],['Emisja','emit',0],['Odbicia','refl',.25]].forEach(([n,k,d])=>sl(b,n,0,k==='refl'?2:1,.01,inf(id).mat?.[k]??d,v=>q()[k]=v,{undo:1,done:()=>update()}))});
+sect(side,'pt','Tekstura',false,b=>{const g=el('div','grid2');B(g,'Z pliku',()=>loadImage(id));Object.entries(MADE).forEach(([n,d])=>B(g,n,()=>setTex(id,square(d))));B(g,'Usuń teksturę',()=>setTex(id,null),undefined,{en:!!inf(id).mat?.tex});b.append(g);if(inf(id).mat?.tex)sl(b,'Skala tekstury',.2,4,.1,inf(id).mat.ts||1,v=>{inf(id).mat.ts=v},{undo:1,done:()=>update()})})}
+function buildSide(side){sect(side,'outl','Obiekty (Outliner)',mode==='obj'||mode==='edit'||mode==='clay',outlinerUI);({obj:objPanels,edit:editPanels,sculpt:sculptPanels,clay:clayPanels,paint:paintPanels})[mode](side)}
+
+/* ---- pasek widoku, status, podpowiedzi ---- */
+function buildVTools(v){v.textContent='';B(v,view.ortho?'Ortogonalny':'Perspektywa',()=>{view.ortho=!view.ortho;view.auto=false;view.name='';ui()},undefined,{iconOnly:1});
+B(v,'Widoki',e=>popup(e.currentTarget,['Przód','Tył','Prawo','Lewo','Góra','Dół'].map(t=>({t,fn:()=>setView(t),k:META[t][2]}))),undefined,{iconOnly:1});v.append(el('span','sep'));
+B(v,'Fokus',focusSel,undefined,{iconOnly:1});B(v,'Pokaż wszystko',frameAll,undefined,{iconOnly:1});B(v,'Izoluj',isolate,!!view.iso,{iconOnly:1});v.append(el('span','sep'));
+B(v,'Prześwietlenie',toggleXray,view.xray,{iconOnly:1});B(v,'Siatka',()=>{view.grid=!view.grid;applyView()},view.grid,{iconOnly:1});B(v,'Osie',()=>{view.axes=!view.axes;applyView()},view.axes,{iconOnly:1});B(v,'Przesuwanie widoku',()=>{view.pan=!view.pan;ui()},view.pan,{iconOnly:1})}
+function toggleXray(){view.xray=!view.xray;draw();ui()}
+function applyView(){floorG.visible=view.grid;axesG.visible=view.axes;ui()}
+const NAMES={obj:'Obiekt',edit:'Edycja',sculpt:'Rzeźba',clay:'Glinka',paint:'Maluj'};
+function hintText(){const t={move:'przesunąć',rotate:'obrócić',scale:'skalować'}[tool];if(view.box&&(mode==='obj'||mode==='edit'))return 'Zaznaczanie ramką: przeciągnij po widoku (Shift dodaje). Wyłącz przyciskiem „Zaznacz ramką”.';
+return({obj:'Kliknij obiekt, by go zaznaczyć. Ciągnij strzałkę gizma, by '+t+'. Shift+klik dodaje do zaznaczenia.',edit:'Zaznacz '+({vert:'punkty',edge:'krawędzie',face:'ściany'}[elem])+' (Shift+klik: kilka). Strzałki gizma: '+t+' zaznaczenie.',sculpt:'Przeciągnij pędzel po obiekcie. Ctrl odwraca działanie. Ustawienia w panelu.',clay:'Dodaj bryłę z lewego paska albo dotknij glinki, by zaznaczyć jej bryłę.',paint:'Przeciągnij po modelu, by malować. Kolor i materiał w panelu.'})[mode]}
+function statusUI(){const s=$('status');s.textContent='';const add=(h,c)=>{s.append(el('span',c||'',h))};let tr=0;st.objs.forEach(o=>{if(shown(o.id))o.f.forEach(f=>tr+=f.length-2)});
+add('<b>'+NAMES[mode]+'</b>');add('Obiekty: <b>'+allIds().length+'</b>, zaznaczone: <b>'+picked.size+'</b>');
+if(mode==='edit'){const L=editable();let V=0,E=0,F=0,sv=0,se=0,sf=0;L.forEach(o=>{V+=o.v.length;F+=o.f.length;const k=new Set();o.f.forEach(f=>f.forEach((a,j)=>k.add(ek(a,f[(j+1)%f.length]))));E+=k.size;if(marks.some(m=>m.o===o.id)){sv+=vset(o).size;se+=selE(o).length;sf+=selF(o).size}});add('Punkty <b>'+sv+'</b>/'+V+' · Krawędzie <b>'+se+'</b>/'+E+' · Ściany <b>'+sf+'</b>/'+F)}
+add('Trójkąty: <b>'+tr+'</b>','hide-s');s.append(el('span','sp'));add('Przyciąganie: <b>'+(snap?'wł.':'wył.')+'</b>','hide-s');add('<b>'+(view.ortho?'Ortogonalny':'Perspektywa')+'</b>','hide-s');$('hint').textContent=hintText()}
+function ui(){tipHide();const mb=$('menubar'),md=$('modes'),tl=$('tools'),sd=$('side');const keepT=tl.scrollTop,keepS=sd.scrollTop;[mb,md,tl,sd].forEach(x=>x.textContent='');buildMenubar(mb);buildModes(md);buildTools(tl);buildSide(sd);buildVTools($('vtools'));statusUI();tl.scrollTop=keepT;sd.scrollTop=keepS;
+if(popEl&&!document.contains(popAnchor||document.body))popClose()}
+function menu(x,y){const l=items();if(!l.length)return;popup({x,y},toItems(l))}
+
+function convUI(b,id){const isM=id&&isMeshId(id),isC=id&&group(id).length;if(!isM&&!isC){b.append(hp('Zaznacz jedną siatkę albo jedną glinkę.'));return}
+const g=el('div','grid2');
+if(isM){B(g,'Zamień na glinkę',()=>{sel=st.objs.findIndex(o=>o.id===id);toClay()});const s=inf(id).src;if(s&&byId(s))B(g,'Wróć do źródła',()=>restoreSource(id));b.append(g);b.append(hp('Siatka zostaje zapamiętana w glince. Powrót bez zmiany kształtu przywraca ją bez remeshu.'));return}
+const p=planOf(id);b.append(hp(p==='exact'?'Powrót bez remeshu: wróci oryginalna siatka (ściany, kolory, materiały), z uwzględnieniem przesunięcia, obrotu i rozmiaru.':p==='clean'?'Prosta bryła: zamiana na siatkę bez remeshu.':'Kształt glinki się zmienił (rzeźbienie, malowanie, lustro, wiele brył albo brak źródła). Oryginalnej siatki nie da się przywrócić bez zmian – potrzebny remesh, który zmienia topologię.'));
+B(g,p==='remesh'?'Zamień (remesh)':'Zamień na siatkę',()=>requestConvert(id));B(g,'Remesh…',()=>{rmp=rmp&&rmp.g===id?null:{g:id,N:res};update()},!!(rmp&&rmp.g===id));b.append(g);
+if(rmp&&rmp.g===id){sl(b,'Gęstość remeshu',12,40,4,rmp.N,v=>{res=rmp.N=v},{done:()=>update()});const t=el('div','hintp');t.id='rmpstat';t.textContent=rmpText();b.append(t);B(b,'Zastosuj remesh',()=>applyRemesh(id));b.append(hp('Źródło (jeśli jest) zostaje jako ukryty obiekt „… (źródło)”. Ctrl+Z cofa remesh.'))}}
 
 /* glina */
 function one(s,x,y,z){const q=s.q,p=new T.Vector3(x-s.pos[0],y-s.pos[1],z-s.pos[2]).applyQuaternion(q),[a,b,c]=s.size;if(s.type==='siatka')return meshSD(s,p);
@@ -108,71 +430,97 @@ if(mode==='edit')marks.forEach(m=>{const o=byId(m.o);mverts(m).forEach(i=>P.push
 return P.length?P.reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(P.length):null}
 function draw(N=64){[...root.children,...over.children].forEach(m=>{m.parent.remove(m);m.traverse(x=>{x.material?.dispose();if(x.geometry&&!x.userData.keep)x.geometry.dispose()})});
 st.objs.forEach(o=>o.id??=uid());st.clay.forEach(c=>c.g??=uid());if(!sub)marks=[];
-allIds().forEach(id=>inf(id).name??=(st.objs.some(o=>o.id===id)?'Siatka ':'Glinka ')+(st.n=(st.n||0)+1));st.objs.forEach((o,i)=>{if(!inf(o.id).hidden){const m=solid(o,i);applyMat(m,o.id);root.add(m)}});clays=[];const next=new Map();
-new Set(st.clay.map(c=>c.g)).forEach(g=>{if(inf(g).hidden)return;let L=group(g);const lone=L.every(c=>c.sub),key=ckey(L,N);if(lone)L=L.map(c=>({...c,sub:false}));const G=cgeo.get(key)||clayGeo(N,L);next.set(key,G);
+allIds().forEach(id=>inf(id).name??=(st.objs.some(o=>o.id===id)?'Siatka ':'Glinka ')+(st.n=(st.n||0)+1));st.objs.forEach((o,i)=>{if(shown(o.id)){const m=solid(o,i);applyMat(m,o.id);root.add(m)}});clays=[];const next=new Map();
+new Set(st.clay.map(c=>c.g)).forEach(g=>{if(!shown(g))return;let L=group(g);const lone=L.every(c=>c.sub),key=ckey(L,N);if(lone)L=L.map(c=>({...c,sub:false}));const G=cgeo.get(key)||clayGeo(N,L);next.set(key,G);
 const m=new T.Mesh(G,mat());m.userData={g,keep:true};m.material.flatShading=L.some(c=>c.sharp);if(lone){m.material.transparent=true;m.material.opacity=.35}
 if(picked.has(g)||(mode==='clay'&&st.clay[csel]?.g===g))if(mode!=='paint')outline(m);applyMat(m,g);clays.push(m);root.add(m)});
 cgeo.forEach((G,k)=>{if(!next.has(k))G.dispose()});cgeo=next;
 if(mode==='edit'){const P=[],L=[],F=[];marks.forEach(m=>{const o=byId(m.o);if(!o)return;const M=world(o),q=mverts(m).map(i=>V3(o.v[i]).applyMatrix4(M));P.push(...q);
 q.forEach((a,k)=>{if(q.length>2||(q.length===2&&!k))L.push(a,q[(k+1)%q.length])});if(m.type==='face')for(let k=1;k<q.length-1;k++)F.push(q[0],q[k],q[k+1])});
 const G=a=>new T.BufferGeometry().setFromPoints(a);
+if(elem==='vert'){const A=[];editable().forEach(o=>{const M=world(o);o.v.forEach(p=>A.push(V3(p).applyMatrix4(M)))});if(A.length&&A.length<20000)over.add(new T.Points(G(A),new T.PointsMaterial({color:0xd0d3da,size:4,sizeAttenuation:false,depthTest:!view.xray})))}
 if(P.length&&elem==='vert')over.add(new T.Points(G(P),new T.PointsMaterial({color:V,size:7,sizeAttenuation:false,depthTest:false})));
 if(L.length)over.add(new T.LineSegments(G(L),new T.LineBasicMaterial({color:V})));
 if(F.length)over.add(new T.Mesh(G(F),new T.MeshBasicMaterial({color:V,transparent:true,opacity:.45,side:T.DoubleSide,depthWrite:false})))}
 const c=center();giz.visible=!!c&&mode!=='paint'&&mode!=='sculpt';if(c)giz.position.copy(c)}
 
 var redo=[],tool='move';
-function step(fwd){const from=fwd?redo:hist,to=fwd?hist:redo;if(!from.length)return;to.push(JSON.stringify(st));st=JSON.parse(from.pop());sub=null;csel=-1;update()}
-function removePicked(){if(!picked.size)return;keep();st.objs=st.objs.filter(o=>!picked.has(o.id));st.clay=st.clay.filter(c=>!picked.has(c.g));st.dabs=st.dabs.filter(d=>!picked.has(d.g));picked.clear();sel=-1;update()}
-function dup(){if(!picked.size)return;keep();const next=new Set(),grps=new Map(),copy=x=>JSON.parse(JSON.stringify(x));picked.forEach(id=>{const n=uid(),o=byId(id);next.add(n);copyMeta(id,n,grps);if(o){const c=copy(o);c.id=n;c.pos[0]+=1;st.objs.push(c)}else{group(id).forEach(q=>{const c=copy(q);c.g=n;c.pos[0]+=1;st.clay.push(c)});st.dabs.filter(d=>d.g===id).forEach(d=>{const c=copy(d);c.g=n;c.p[0]+=1;st.dabs.push(c)})}});picked=next;sel=st.objs.findIndex(o=>next.has(o.id));update()}
+function step(fwd){const from=fwd?redo:hist,to=fwd?hist:redo;if(!from.length)return toast(fwd?'Nie ma czego ponowić.':'Nie ma czego cofnąć.');to.push(JSON.stringify(st));st=JSON.parse(from.pop());sub=null;marks=[];csel=-1;const ex2=new Set(allIds());picked=new Set([...picked].filter(id=>ex2.has(id)));sel=st.objs.findIndex(o=>picked.has(o.id));if(view.iso){view.iso=new Set([...view.iso].filter(id=>ex2.has(id)));if(!view.iso.size)view.iso=null}update()}
+function removePicked(){if(!picked.size)return;keep();st.objs=st.objs.filter(o=>!picked.has(o.id));st.clay=st.clay.filter(c=>!picked.has(c.g));st.dabs=st.dabs.filter(d=>!picked.has(d.g));picked.forEach(id=>{if(st.meta)delete st.meta[id]});picked.clear();sel=-1;sub=null;marks=[];csel=-1;{const n=new Map();allIds().forEach(i=>{const g=inf(i).grp;if(g)n.set(g,(n.get(g)||0)+1)});allIds().forEach(i=>{const g=inf(i).grp;if(g&&n.get(g)<2)delete inf(i).grp})}update()}
+function dup(){if(!picked.size)return;keep();const next=new Set(),grps=new Map(),copy=x=>JSON.parse(JSON.stringify(x));let dx=1;picked.forEach(id=>{try{const b=bounds(id);if(!b.isEmpty())dx=Math.max(dx,b.max.x-b.min.x+.15)}catch(e){}});
+picked.forEach(id=>{const n=uid(),o=byId(id);next.add(n);copyMeta(id,n,grps);if(o){const c=copy(o);c.id=n;c.pos[0]+=dx;st.objs.push(c)}else{group(id).forEach(q=>{const c=copy(q);c.g=n;c.pos[0]+=dx;st.clay.push(c)});st.dabs.filter(d=>d.g===id).forEach(d=>{const c=copy(d);c.g=n;c.p[0]+=dx;st.dabs.push(c)})}});picked=next;sel=st.objs.findIndex(o=>next.has(o.id));update()}
 function transform(m){const i=drag.i,p=drag.pivot,q=new T.Quaternion().setFromAxisAngle(V3(AX[i]),(snap?Math.round(m*6)*15:m*90)*Math.PI/180),k=Math.max(.1,1+m);
 drag.items.forEach(([t,was])=>{const at=V3(was.pos).sub(p);if(tool==='rotate')at.applyQuaternion(q);else at.setComponent(i,at.getComponent(i)*k);at.add(p).toArray(t.p||t.pos);if(t.p)return;
 if(tool==='rotate'){const e=new T.Euler().setFromQuaternion(q.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(...was.rot.map(a=>a*Math.PI/180)))));t.rot=[e.x,e.y,e.z].map(a=>a*180/Math.PI)}else{const f=t.size?'size':'scale';t[f]=[...was[f]];t[f][i]*=k}})}
 var fresh=false,res=20;
 const faceSet=o=>new Set(marks.filter(m=>m.type==='face'&&m.o===o?.id).map(m=>m.f));
-function grow(amount,inset){const o=byId(sub?.o);if(!o)return;const S=faceSet(o);if(!S.size)return inset?note('Wstaw działa na ścianach.'):extrudeEdges(amount);keep();
+function grow(amount,inset){const o=byId(sub?.o);if(!o)return;let S=faceSet(o);if(!S.size&&elem!=='face')S=selF(o);if(!S.size)return inset?note('Wstaw działa na ścianach: zaznacz ścianę (albo wszystkie jej punkty).'):extrudeEdges(amount);keep();
 const E=new Set();S.forEach(i=>o.f[i].forEach((a,k)=>E.add(a+'_'+o.f[i][(k+1)%o.f[i].length])));
 const N=normals(o.v,[...S].map(i=>o.f[i])),mean=l=>l.reduce((s,i)=>s.add(V3(o.v[i])),new T.Vector3()).divideScalar(l.length),old=[...S].map(i=>[i,[...o.f[i]]]),shared=new Map();
-old.forEach(([i,f])=>{const c=mean(f);o.f[i]=f.map(k=>{if(!inset&&shared.has(k))return shared.get(k);const q=V3(o.v[k]);inset?q.lerp(c,amount):q.addScaledVector(N[k],amount);const id=o.v.push(q.toArray())-1;shared.set(k,id);return id})});
-old.forEach(([i,f])=>f.forEach((a,k)=>{const j=(k+1)%f.length,b=f[j];if(!inset&&E.has(b+'_'+a))return;o.f.push([a,b,o.f[i][j],o.f[i][k]]);o.fc.push(o.fc[i])}));update()}
-function removeSel(){const o=byId(sub?.o);if(!o)return;const M=marks.filter(m=>m.o===o.id),gone=(f,i)=>M.some(m=>m.type==='face'?m.f===i:m.type==='vert'?f.includes(m.v):m.v.every(k=>f.includes(k)));keep();
-const map=new Map(),v=[],f=[],fc=[];o.f.forEach((x,i)=>{if(gone(x,i))return;f.push(x.map(k=>{if(!map.has(k))map.set(k,v.push(o.v[k])-1);return map.get(k)}));fc.push(o.fc[i])});
-if(f.length)Object.assign(o,{v,f,fc});else st.objs=st.objs.filter(x=>x!==o);sub=null;update()}
-function bake(g){const L0=group(g),a=L0[0];if(L0.length===1&&a.orig&&!st.dabs.some(d=>d.g===g)&&JSON.stringify([a.size,a.rot])===JSON.stringify([a.base,[0,0,0]])){keep();const o={...a.orig,id:g,pos:a.orig.pos.map((x,i)=>x+a.pos[i]-a.from[i])};if(a.color!==o.fc[0])o.fc=o.fc.map(()=>a.color);st.clay=st.clay.filter(x=>x.g!==g);csel=-1;return st.objs.push(o)-1}const L=group(g);if(L.length===1&&!L[0].mirror&&!L[0].sub&&!st.dabs.some(d=>d.g===g)){const o=clean(L[0]);if(o){keep();o.id=g;st.clay=st.clay.filter(x=>x.g!==g);csel=-1;return st.objs.push(o)-1}}const G=clayGeo(res,L),P=G.attributes.position,C=G.attributes.color,I=G.index.array;if(!P.count)return -1;const sharp=L.some(c=>c.sharp),W=[],c=new T.Vector3();for(let i=0;i<P.count;i++){const p=new T.Vector3().fromBufferAttribute(P,i);W.push(p);c.add(p)}c.divideScalar(P.count);const f=[],fc=[];for(let i=0;i<I.length;i+=6){const q=[I[i],I[i+1],I[i+2],I[i+5]];f.push(q);fc.push('#'+new T.Color(...[0,1,2].map(k=>q.reduce((a,j)=>a+C.array[j*3+k],0)/4)).getHexString())}G.dispose();keep();st.clay=st.clay.filter(x=>x.g!==g);csel=-1;return st.objs.push({id:g,v:W.map(p=>p.sub(c).toArray()),f,fc,pos:c.toArray(),rot:[0,0,0],scale:[1,1,1],smooth:!sharp})-1}
+const comp=new Map();{const eF=new Map(),en=(x,k)=>ek(o.f[x][k],o.f[x][(k+1)%o.f[x].length]);S.forEach(i=>o.f[i].forEach((a,k)=>{const K=en(i,k);(eF.get(K)||eF.set(K,[]).get(K)).push(i)}));let cn=0;S.forEach(s=>{if(comp.has(s))return;const stk=[s];comp.set(s,cn);while(stk.length){const x=stk.pop();o.f[x].forEach((a,k)=>eF.get(en(x,k)).forEach(y=>{if(!comp.has(y)){comp.set(y,cn);stk.push(y)}}))}cn++})}
+old.forEach(([i,f])=>{const c=mean(f);o.f[i]=f.map(k=>{const key=k+'_'+comp.get(i);if(!inset&&shared.has(key))return shared.get(key);const q=V3(o.v[k]);inset?q.lerp(c,amount):q.addScaledVector(N[k],amount);const id=o.v.push(q.toArray())-1;shared.set(key,id);return id})});
+old.forEach(([i,f])=>f.forEach((a,k)=>{const j=(k+1)%f.length,b=f[j];if(!inset&&E.has(b+'_'+a))return;o.f.push([a,b,o.f[i][j],o.f[i][k]]);o.fc.push(o.fc[i])}));elem='face';setMarks([...S].map(i=>mk(o,'face',i)))}
+function removeSel(){const o=byId(sub?.o);if(!o)return;const M=marks.filter(m=>m.o===o.id),adj=(f,a,b)=>f.some((k,j)=>{const n=f[(j+1)%f.length];return(k===a&&n===b)||(k===b&&n===a)}),gone=(f,i)=>M.some(m=>m.type==='face'?m.f===i:m.type==='vert'?f.includes(m.v):adj(f,m.v[0],m.v[1]));keep();
+const nf=[],fc=[];o.f.forEach((x,i)=>{if(!gone(x,i)){nf.push(x);fc.push(o.fc[i])}});if(nf.length){o.f=nf;o.fc=fc;tidy(o)}else{st.objs=st.objs.filter(x=>x!==o);picked.delete(o.id)}sub=null;marks=[];sel=st.objs.indexOf(o);update()}
+/* ===== konwersja glinka <-> siatka =====
+ A) bez remeshu: oryginalna siatka (orig) wraca z tą samą topologią, kolorami i materiałami; ruch/obrót/skala glinki są wliczone w wierzchołki
+ B) remesh: jawny, z podglądem; źródło zostaje jako ukryty obiekt */
+var rmp=null,rmpC=null;
+const clayAff=a=>{const Q=new T.Quaternion().setFromEuler(new T.Euler(...a.rot.map(x=>x*Math.PI/180)));return new T.Matrix4().makeTranslation(...a.pos).multiply(new T.Matrix4().makeRotationFromQuaternion(Q)).multiply(new T.Matrix4().makeScale(...a.size.map((s,i)=>s/a.base[i]))).multiply(new T.Matrix4().makeTranslation(...a.from.map(x=>-x)))};
+function exactInfo(g){const L=group(g),a=L[0];if(L.length!==1||!a||a.type!=='siatka'||!a.orig||!a.from||!a.base||a.mirror||a.sub||st.dabs.some(d=>d.g===g))return null;return a}
+function planOf(g){if(exactInfo(g))return'exact';const L=group(g);if(L.length===1&&L[0].type!=='siatka'&&!L[0].mirror&&!L[0].sub&&!st.dabs.some(d=>d.g===g)&&clean(L[0]))return'clean';return'remesh'}
+function exactMesh(g){const a=exactInfo(g);if(!a)return null;const o=JSON.parse(JSON.stringify(a.orig));o.id=g;
+const same=a.size.every((x,i)=>Math.abs(x-a.base[i])<1e-6)&&a.rot.every(x=>Math.abs(x)<1e-6);
+if(same)o.pos=o.pos.map((x,i)=>x+a.pos[i]-a.from[i]);
+else{const ex=expand(o),M=clayAff(a).multiply(world(o)),flip=M.determinant()<0;
+o.v=ex.v.map(p=>{const q=V3(p).applyMatrix4(M);return[q.x-a.pos[0],q.y-a.pos[1],q.z-a.pos[2]]});o.f=ex.f.map(f=>flip?[...f].reverse():[...f]);o.fc=[...ex.fc];if(ex.vc)o.vc=ex.vc;else delete o.vc;delete o.mod;if(o.mask&&o.mask.length!==o.v.length)delete o.mask;o.pos=[...a.pos];o.rot=[0,0,0];o.scale=[1,1,1]}
+const c0=a.c0??a.orig.fc[0];if(a.color!==c0){o.fc=o.fc.map(()=>a.color);delete o.vc}
+if(!!a.sharp===!!o.smooth)o.smooth=!a.sharp;return o}
+function remeshObj(g,N){const L=group(g);if(!L.length)return null;const G=clayGeo(N,L),P=G.attributes.position,C=G.attributes.color,I=G.index.array;if(!P.count){G.dispose();return null}
+const sharp=L.some(c=>c.sharp),W=[],c=new T.Vector3();for(let i=0;i<P.count;i++){const p=new T.Vector3().fromBufferAttribute(P,i);W.push(p);c.add(p)}c.divideScalar(P.count);
+const f=[],fc=[],Q=[];for(let i=0;i<I.length;i+=6){const q=[I[i],I[i+1],I[i+2],I[i+5]];f.push(q);Q.push(q);fc.push('#'+new T.Color(...[0,1,2].map(k=>q.reduce((a,j)=>a+C.array[j*3+k],0)/4)).getHexString())}G.dispose();
+const a=L.length===1&&L[0].orig&&!st.dabs.some(d=>d.g===g)?L[0]:null;
+if(a&&new Set(a.orig.fc).size>1&&a.orig.f.length<=4000&&a.color===(a.c0??a.orig.fc[0])){const ex=expand(a.orig),M=clayAff(a).multiply(world(a.orig)),S=ex.v.map(p=>V3(p).applyMatrix4(M)),cs=ex.f.map(x=>x.reduce((s,k)=>s.add(S[k]),new T.Vector3()).divideScalar(x.length)),t=new T.Vector3();
+Q.forEach((q,i)=>{t.set(0,0,0);q.forEach(j=>t.add(W[j]));t.divideScalar(4);let b=1e9,bi=0;cs.forEach((p,k)=>{const d=p.distanceToSquared(t);if(d<b){b=d;bi=k}});fc[i]=ex.fc[bi]})}
+return{v:W.map(p=>p.sub(c).toArray()),f,fc,pos:c.toArray(),rot:[0,0,0],scale:[1,1,1],smooth:!sharp}}
+function makeBackup(g,a){const o=JSON.parse(JSON.stringify(a.orig)),id=uid();o.id=id;st.objs.push(o);copyMeta(g,id,new Map());const m=inf(id);delete m.grp;delete m.src;m.name=(inf(g).name||'Siatka')+' (źródło)';m.hidden=true;return id}
+/* centralna konwersja; zwraca indeks w st.objs albo -1. Nie woła update() */
+function convertClay(g,o={}){const L=group(g);if(!L.length)return -1;const p=o.remesh?'remesh':planOf(g);
+const ob=p==='exact'?exactMesh(g):p==='clean'?clean(L[0]):remeshObj(g,o.N||res);
+if(!ob){toast('Ta glinka jest pusta – nie ma z czego zrobić siatki.');return -1}
+if(!o.nokeep)keep();const a=L.length===1&&L[0].orig?L[0]:null,bk=p==='remesh'&&a?makeBackup(g,a):null;
+ob.id=g;st.dabs=st.dabs.filter(d=>d.g!==g);st.clay=st.clay.filter(x=>x.g!==g);const idx=st.objs.push(ob)-1;
+if(bk)inf(g).src=bk;else if(st.meta?.[g])delete st.meta[g].src;
+if(!o.nosel){picked=new Set([g]);sel=idx;sub=null;marks=[];if(mode==='clay')mode='obj'}csel=-1;if(rmp&&rmp.g===g)rmp=null;
+if(!o.quiet)toast(p==='exact'?'Przywrócono oryginalną siatkę ('+ob.f.length+' ścian, '+ob.v.length+' wierzchołków) – topologia bez zmian.':p==='clean'?'Bryła zamieniona na siatkę.':'Remesh: '+ob.f.length+' ścian (topologia zmieniona).'+(bk?' Źródło zostało zachowane jako ukryty obiekt – „Wróć do źródła” w panelu Konwersja.':''));
+return idx}
+function bake(g,o){return convertClay(g,o)}
+function requestConvert(g){if(planOf(g)!=='remesh'){convertClay(g);update();return}rmp={g,N:res};toast('Kształt glinki się zmienił – oryginalnej siatki nie da się już przywrócić bez zmian. Sprawdź podgląd remeshu i zatwierdź.');update()}
+function applyRemesh(g){convertClay(g,{remesh:true,N:rmp?.N||res});update()}
+function restoreSource(id){const s=inf(id).src,b=byId(s);if(!b)return toast('Źródło nie istnieje (zostało usunięte).');keep();const gp=inf(id).grp;st.objs=st.objs.filter(o=>o.id!==id);delete st.meta[id];const m=inf(s);delete m.hidden;m.name=(m.name||'').replace(/ \(źródło\)$/,'');if(gp)m.grp=gp;if(view.iso)view.iso.add(s);picked=new Set([s]);sel=st.objs.findIndex(o=>o.id===s);sub=null;marks=[];update()}
+function rmpGeo(){const L=group(rmp.g),key=JSON.stringify([L.map(c=>[c.type,c.pos,c.size,c.rot,c.sub,c.mirror,c.k,c.sharp,c.gid]),rmp.N,st.dabs.filter(d=>d.g===rmp.g).length]);if(rmpC?.key===key)return rmpC;
+const G=clayGeo(rmp.N,L),P=G.attributes.position.array.slice(),I=G.index.array.slice(),E=new Set(),seg=[];G.dispose();
+for(let i=0;i<I.length;i+=6){const q=[I[i],I[i+1],I[i+2],I[i+5]];q.forEach((a,j)=>{const b=q[(j+1)%4],k=a<b?a+'_'+b:b+'_'+a;if(!E.has(k)){E.add(k);seg.push(P[a*3],P[a*3+1],P[a*3+2],P[b*3],P[b*3+1],P[b*3+2])}})}
+return rmpC={key,seg:new Float32Array(seg),verts:P.length/3,quads:I.length/6}}
+function drawPrev(){if(!rmp)return;if(!group(rmp.g).length||!(picked.has(rmp.g)||(mode==='clay'&&st.clay[csel]?.g===rmp.g))){rmp=null;return}const c=rmpGeo(),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(c.seg,3));const m=new T.LineSegments(g,new T.LineBasicMaterial({color:0xff8a1e}));m.userData.preview=true;m.raycast=()=>{};over.add(m);
+}
+function rmpText(){const c=rmpGeo(),a=exactInfo(rmp.g);return'Podgląd remeshu: '+c.quads+' ścian, '+c.verts+' wierzchołków'+(a?' (źródło: '+a.orig.f.length+' ścian, '+a.orig.v.length+' wierzchołków).':'.')}
+{const _d=draw;draw=function(...a){_d.apply(this,a);drawPrev()}}
 function join(){if(picked.size<2)return;keep();const ids=[...picked],first=ids[0];
-if(ids.every(id=>group(id).length)){[...st.clay,...st.dabs].forEach(c=>{if(picked.has(c.g))c.g=first})}else{ids.forEach(id=>{if(group(id).length)bake(id)});const list=ids.map(byId).filter(Boolean),v=[],f=[],fc=[];list.forEach(o=>{const n=v.length,m=world(o);o.v.forEach(p=>v.push(V3(p).applyMatrix4(m).toArray()));o.f.forEach((x,i)=>{f.push(x.map(k=>k+n));fc.push(o.fc[i])})});
-const c=new T.Box3().setFromPoints(v.map(V3)).getCenter(new T.Vector3());st.objs=st.objs.filter(o=>!picked.has(o.id));st.objs.push({id:first,v:v.map(p=>V3(p).sub(c).toArray()),f,fc,pos:c.toArray(),rot:[0,0,0],scale:[1,1,1],smooth:list[0].smooth})}
+if(ids.every(id=>group(id).length)){[...st.clay,...st.dabs].forEach(c=>{if(picked.has(c.g))c.g=first})}else{ids.forEach(id=>{if(group(id).length)bake(id,{nokeep:1,nosel:1,quiet:1})});const list=ids.map(byId).filter(Boolean).map(expand),v=[],f=[],fc=[],vc=[];let anyVc=false;list.forEach(o=>{const n=v.length,m=world(o),has=o.vc?.length===o.v.length;anyVc=anyVc||has;o.v.forEach((p,j)=>{v.push(V3(p).applyMatrix4(m).toArray());vc.push(has?o.vc[j]:null)});o.f.forEach((x,i)=>{f.push(x.map(k=>k+n));fc.push(o.fc[i])})});
+const c=new T.Box3().setFromPoints(v.map(V3)).getCenter(new T.Vector3());st.objs=st.objs.filter(o=>!picked.has(o.id));st.objs.push({id:first,v:v.map(p=>V3(p).sub(c).toArray()),f,fc,pos:c.toArray(),rot:[0,0,0],scale:[1,1,1],smooth:list[0].smooth,...(anyVc?{vc}:{})});ids.slice(1).forEach(id=>{if(st.meta)delete st.meta[id]})}
 picked=new Set([first]);sel=st.objs.findIndex(o=>o.id===first);sub=null;update()}
-function separate(){const o=byId(sub?.o),take=new Set(marks.filter(m=>m.type==='face'&&m.o===o?.id).map(m=>m.f));if(!take.size||take.size===o.f.length){$('side').textContent='Zaznacz część ścian (tryb Ściana, z włączonym „Wiele”).';return}keep();
-const part=want=>{const map=new Map(),v=[],f=[],fc=[];o.f.forEach((x,i)=>{if(take.has(i)!==want)return;f.push(x.map(k=>{if(!map.has(k))map.set(k,v.push([...o.v[k]])-1);return map.get(k)}));fc.push(o.fc[i])});return{v,f,fc}};
-const n={...JSON.parse(JSON.stringify(o)),...part(true),id:uid()};Object.assign(o,part(false));copyMeta(o.id,n.id,new Map());st.objs.push(n);picked=new Set([n.id]);sel=st.objs.length-1;sub=null;mode='obj';update()}
-function ui(){const top=$('top'),tools=$('tools'),side=$('side');top.textContent=tools.textContent=side.textContent='';
-const btn=(to,t,fn,on)=>{const b=document.createElement('button');b.textContent=t;b.className=on?'on':'';b.onclick=fn;to.appendChild(b)};
-[['obj','Obiekt'],['edit','Edycja'],['sculpt','Rzeźba'],['clay','Glinka'],['paint','Maluj']].forEach(([m,t])=>btn(top,t,()=>{mode=m;sub=null;update()},mode===m));
-btn(top,'Lista',()=>{listOpen=!listOpen;update()},listOpen);btn(top,'Cofnij',()=>step(false));btn(top,'Ponów',()=>step(true));btn(top,'Przyciąganie',()=>{snap=!snap;ui()},snap);
-btn(top,'Plik',fileMenu);if(mode==='obj'||mode==='edit')btn(top,'Wiele',()=>{multi=!multi;ui()},multi);
-if(mode==='obj'){['kostka','walec','kula','płaszcz.','stożek','torus','rura'].forEach(t=>btn(tools,'+ '+t,()=>{keep();const o=prim(t);o.pos=[0,.5,0];while(st.objs.some(q=>Math.abs(q.pos[0]-o.pos[0])<.8&&Math.abs(q.pos[2])<.8))o.pos[0]+=1.2;sel=st.objs.push(o)-1;o.id=uid();picked=new Set([o.id]);update()}));
-if(picked.size){btn(tools,'Kopiuj',dup);btn(tools,'Usuń',removePicked)}
-[['move','Przesuń'],['rotate','Obróć'],['scale','Skaluj']].forEach(([t,n])=>btn(tools,n,()=>{tool=t;ui()},tool===t))}
-if(mode==='edit'){[['face','Ściana'],['edge','Krawędź'],['vert','Punkt']].forEach(([e,t])=>btn(tools,t,()=>{elem=e;sub=null;update()},elem===e));btn(tools,'Wyciągnij',()=>grow(.3));btn(tools,'Wstaw ścianę',()=>grow(.25,true));[['move','Przesuń'],['rotate','Obróć'],['scale','Skaluj']].forEach(([t,n])=>btn(tools,n,()=>{tool=t;ui()},tool===t));btn(tools,'Zaznacz wszystko',selAll);btn(tools,'Odznacz',selNone);btn(tools,'Rozłącz zaznaczone',separate);btn(tools,'Usuń zaznaczone',removeSel);actions().forEach(([t,fn])=>btn(tools,t,fn))}
-if(mode==='sculpt'){[['wypukły','Wypukły'],['wklęsły','Wklęsły'],['gładź','Wygładź'],['płaski','Spłaszcz'],['chwyć','Przesuń'],['inflate','Napompuj'],['clay','Glina'],['pinch','Ściśnij'],['crease','Bruzda'],['scrape','Skrobak'],['mask','Maska']].forEach(([k,t])=>btn(tools,t,()=>{brush.type=k;ui()},brush.type===k));btn(tools,'Odwróć działanie',()=>{brush.inv=!brush.inv;ui()},brush.inv);btn(tools,'Wyczyść maskę',()=>{const o=st.objs[sel];if(o?.mask){keep();delete o.mask;update()}});btn(tools,'Zagęść siatkę',()=>divide(false));btn(tools,'Lustro X',()=>{brush.mirror=!brush.mirror;ui()},brush.mirror);[['Rozmiar','r',.08,1.2],['Siła','s',.1,1],['Twardość','h',0,.9]].forEach(([t,k,a,b])=>{const l=document.createElement('label');l.textContent=t;const i=document.createElement('input');Object.assign(i,{type:'range',min:a,max:b,step:.02,value:brush[k]||0});i.oninput=()=>brush[k]=+i.value;l.appendChild(i);side.appendChild(l)});side.append('Przed rzeźbieniem zagęść siatkę 2–3 razy.')}
-if(mode==='clay'){[['move','Przesuń'],['rotate','Obróć'],['scale','Skaluj']].forEach(([t,n])=>btn(tools,n,()=>{tool=t;ui()},tool===t));btn(tools,'Nowa glinka',()=>{fresh=true;csel=-1;ui()},fresh);['kula','klocek','walec','pierścień','stożek','kapsuła'].forEach(type=>btn(tools,'+ '+type,()=>{keep();let g=fresh?undefined:(st.clay[csel]??st.clay.at(-1))?.g;if(g&&!free(g))g=undefined;fresh=false;csel=st.clay.push({g,type,pos:[!g&&st.clay.length?1.2:st.clay.length?.45:0,.6,0],size:[.5,.5,.5],rot:[0,0,0],color:'#e8a15a',k:.2})-1;update()}))}
-if(mode==='obj'||mode==='clay'){items().forEach(([t,fn])=>btn(side,t,fn));if(st.clay.length){const l=document.createElement('label');l.textContent='Gęstość siatki';const i=document.createElement('input');Object.assign(i,{type:'range',min:12,max:40,step:4,value:res});i.oninput=()=>res=+i.value;l.appendChild(i);side.appendChild(l)}}
-if(mode==='edit'){numericUI(side);side.append('Szerokość zaokrąglenia ');const r=document.createElement('input');Object.assign(r,{type:'range',min:.02,max:.3,step:.01,value:bw});r.oninput=()=>bw=+r.value;side.appendChild(r)}
-const slider=(name,min,max,step,val,set)=>{const l=document.createElement('label');l.textContent=name;const i=document.createElement('input');Object.assign(i,{type:'range',min,max,step,value:val});let go=false;i.oninput=()=>{if(!go){keep();go=true}set(+i.value);draw(40)};i.onchange=()=>{go=false;draw();store()};l.appendChild(i);side.appendChild(l)};
-const picker=(val,set)=>{const i=document.createElement('input');i.type='color';i.value=val;i.onchange=()=>set(i.value);side.appendChild(i)};
-const o=st.objs[sel],s=st.clay[csel];
-if(mode==='obj'&&o){['X','Y','Z'].forEach((a,i)=>slider('Obrót '+a,-180,180,snap?15:1,o.rot[i],v=>o.rot[i]=v));['X','Y','Z'].forEach((a,i)=>slider('Skala '+a,.1,3,.1,o.scale[i],v=>o.scale[i]=v))}
-if(mode==='clay'){if(!s){side.append('Dodaj kształt albo dotknij glinę.');return}
-[['Wycinaj','sub'],['Lustro','mirror']].forEach(([t,k])=>btn(side,t,()=>{keep();s[k]=!s[k];update()},s[k]));btn(side,'Usuń',()=>{keep();st.clay.splice(csel,1);csel=-1;update()});picker(s.color,v=>{keep();s.color=v;update()});
-slider('Miękkość',0,.6,.01,s.k,v=>s.k=v);if(['klocek','walec','stożek'].includes(s.type))slider('Zaokrąglenie',0,1,.05,s.round??(s.type==='stożek'?.25:.2),v=>s.round=v);['X','Y','Z'].forEach((a,i)=>slider('Rozmiar '+a,.05,1.2,.01,s.size[i],v=>s.size[i]=v));['X','Y','Z'].forEach((a,i)=>slider('Obrót '+a,-180,180,snap?15:1,s.rot[i],v=>s.rot[i]=v))}
-if(mode==='paint')paintUI(side)}
-function update(){draw();ui();renderList();store()}
+function separate(){const o=byId(sub?.o);if(!o)return note('Najpierw zaznacz ściany.');const take=new Set(marks.filter(m=>m.type==='face'&&m.o===o.id).map(m=>m.f));if(!take.size||take.size===o.f.length)return note('Zaznacz część ścian (tryb Ściana; kilka: Shift+klik, ramka albo przycisk Wiele).');keep();
+const hasVc=o.vc?.length===o.v.length,part=want=>{const map=new Map(),v=[],f=[],fc=[],vc=[];o.f.forEach((x,i)=>{if(take.has(i)!==want)return;f.push(x.map(k=>{if(!map.has(k)){map.set(k,v.push([...o.v[k]])-1);vc.push(hasVc?o.vc[k]:null)}return map.get(k)}));fc.push(o.fc[i])});return hasVc?{v,f,fc,vc}:{v,f,fc}};
+const n={...JSON.parse(JSON.stringify(o)),...part(true),id:uid()};delete n.mask;delete n.mod;Object.assign(o,part(false));delete o.mask;copyMeta(o.id,n.id,new Map());st.objs.push(n);picked=new Set([n.id]);sel=st.objs.length-1;sub=null;marks=[];mode='obj';update()}
+
+function update(){if(batch){batch.touched=true;return}draw();ui();store()}
 
 const ray=new T.Raycaster(),ptr=new Map();let drag=null,pinch=0;
 const screen=p=>{const q=p.clone().project(cam);return new T.Vector2((q.x+1)/2*canvas.clientWidth,(1-q.y)/2*canvas.clientHeight)};
 function cast(e,list){if(list===root.children)list=list.filter(m=>free(m.userData.g||st.objs[m.userData.i].id));scene.updateMatrixWorld(true);const r=canvas.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);return ray.intersectObjects(list,list===giz.children)}
-canvas.onpointerdown=e=>{$('box')?.remove();$('menu')?.remove();if(e.button===2)return;canvas.setPointerCapture(e.pointerId);ptr.set(e.pointerId,e);if(ptr.size>1){drag={type:'pinch'};pinch=0;return}
+canvas.onpointerdown=e=>{$('box')?.remove();$('menu')?.remove();if(e.button===2)return;canvas.setPointerCapture(e.pointerId);ptr.set(e.pointerId,e);if(ptr.size>1){drag={type:'pinch',cx:0,cy:0};pinch=0;return}
+if(e.button===1||e.altKey||view.pan){e.preventDefault();drag={type:'pan',x:e.clientX,y:e.clientY,moved:0};return}
 drag={type:'orbit',x:e.clientX,y:e.clientY,moved:0};
 if(giz.visible){const g=cast(e,giz.children).find(h=>h.object.userData.axis!==undefined);if(g){const i=g.object.userData.axis,c=giz.position.clone(),d=screen(c.clone().add(V3(AX[i]))).sub(screen(c));keep();
 let base=[];if(mode==='clay')base=[[st.clay[csel].pos,[...st.clay[csel].pos]]];
@@ -180,51 +528,84 @@ else if(mode==='obj')picked.forEach(id=>{const o=byId(id);(o?[o]:group(id)).forE
 else{const seen=new Set();marks.forEach(m=>mverts(m).forEach(k=>{if(!seen.has(m.o+k)){seen.add(m.o+k);const o=byId(m.o);base.push([o.v[k],[...o.v[k]],o])}}))}
 const moved=mode==='obj'?picked:mode==='clay'&&group(st.clay[csel].g).length===1?new Set([st.clay[csel].g]):null;if(moved)st.dabs.forEach(d=>{if(moved.has(d.g))base.push([d.p,[...d.p]])});const items=[];if(mode==='clay'&&tool!=='move')items.push([st.clay[csel],JSON.parse(JSON.stringify(st.clay[csel]))]);if(mode==='obj'&&tool!=='move'){picked.forEach(id=>{const o=byId(id);(o?[o]:group(id)).forEach(t=>items.push([t,JSON.parse(JSON.stringify(t))]))});st.dabs.forEach(t=>{if(picked.has(t.g))items.push([t,{pos:[...t.p]}])})}Object.assign(drag,{items,pivot:giz.position.clone(),type:'axis',i,d,base,raw:0});if(mode==='edit')drag.ev=grabVerts();return}}
 if(mode==='paint'){const h=cast(e,root.children)[0];if(h){keep();paintAt(h);drag.type='paint'}}
-if(mode==='sculpt'){let h=cast(e,root.children)[0];if(h&&h.object.userData.g){sel=bake(h.object.userData.g);draw();h=cast(e,root.children)[0]}if(h){keep();sel=h.object.userData.i;drag.type='sculpt';drag.p=h.point.clone();st.objs[sel].smooth=true;if(brush.type==='chwyć'){drag.grab=weights(st.objs[sel],h.point);once(drag.grab.hits)}else{drag.ctrl=e.ctrlKey;sculpt(h.point);draw()}}}
-if(mode==='edit'||mode==='obj'){const d=drag;d.sx=e.clientX;d.sy=e.clientY;if(e.shiftKey)startBox(d);else setTimeout(()=>{if(drag===d&&ptr.size===1&&d.type==='orbit'&&d.moved<8)startBox(d)},350)}
+if(mode==='sculpt'){let h=cast(e,root.children)[0];if(h&&h.object.userData.g){bake(h.object.userData.g);draw();h=cast(e,root.children)[0]}if(h){keep();sel=h.object.userData.i;drag.type='sculpt';drag.p=h.point.clone();st.objs[sel].smooth=true;if(brush.type==='chwyć'){drag.grab=weights(st.objs[sel],h.point);once(drag.grab.hits)}else{drag.ctrl=e.ctrlKey;sculpt(h.point);draw()}}}
+if(mode==='edit'||mode==='obj'){const d=drag;d.sx=e.clientX;d.sy=e.clientY;if(e.shiftKey||view.box)startBox(d);else if(e.pointerType!=='mouse')setTimeout(()=>{if(drag===d&&ptr.size===1&&d.type==='orbit'&&d.moved<8)startBox(d)},350)}
 if(mode==='clay'&&e.pointerType==='touch'){const d=drag;setTimeout(()=>{if(drag===d&&ptr.size===1&&d.type==='orbit'&&d.moved<8){d.type='menu';pick(e);menu(e.clientX,e.clientY)}},550)}};
 canvas.onpointermove=e=>{if(!ptr.has(e.pointerId)||!drag)return;ptr.set(e.pointerId,e);
-if(drag.type==='pinch'){if(ptr.size<2)return;const[a,b]=[...ptr.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch)dist=Math.max(2,Math.min(14,dist*pinch/d));pinch=d;return}
+if(drag.type==='pinch'){if(ptr.size<2)return;const[a,b]=[...ptr.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),cx=(a.clientX+b.clientX)/2,cy=(a.clientY+b.clientY)/2;if(pinch){dist=clamp(dist*pinch/d,.3,300);panBy(cx-drag.cx,cy-drag.cy)}pinch=d;drag.cx=cx;drag.cy=cy;return}
 const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
-if(drag.type==='orbit'){yaw-=dx*.008;pitch=Math.max(-1.4,Math.min(1.4,pitch+dy*.008))}
+if(drag.type==='pan')panBy(dx,dy);else if(drag.type==='orbit'){yaw-=dx*.008;pitch=clamp(pitch+dy*.008,-1.5698,1.5698);if(view.name){view.name='';if(view.auto){view.ortho=false;view.auto=false;ui()}}}
 else if(drag.type==='sculpt'){if(drag.grab){const f=2*cam.position.distanceTo(drag.p)*Math.tan(Math.PI/9)/canvas.clientHeight,mv=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0).multiplyScalar(dx*f).addScaledVector(new T.Vector3().setFromMatrixColumn(cam.matrixWorld,1),-dy*f);grab(mv)}else{const h=cast(e,root.children)[0];if(h&&h.object.userData.i===sel)stroke(h.point)}}
 else if(drag.type==='menu')return;
 else if(drag.type==='box'){const b=$('box');if(b)Object.assign(b.style,{left:Math.min(drag.sx,e.clientX)+'px',top:Math.min(drag.sy,e.clientY)+'px',width:Math.abs(e.clientX-drag.sx)+'px',height:Math.abs(e.clientY-drag.sy)+'px'})}
 else if(drag.type==='paint'){const h=cast(e,root.children)[0];if(h)paintAt(h)}
 else{drag.raw+=(dx*drag.d.x+dy*drag.d.y)/Math.max(drag.d.lengthSq(),100);const m=snap?Math.round(drag.raw*10)/10:drag.raw;if(drag.ev)editXform(drag.ev,drag.i,m);else if(drag.items.length)transform(m);else drag.base.forEach(([t,from,o])=>{let d=V3(AX[drag.i]).multiplyScalar(m);if(o){const inv=world(o).invert();d=d.applyMatrix4(inv).sub(new T.Vector3().applyMatrix4(inv))}V3(from).add(d).toArray(t)})
 draw(40)}};
-canvas.onpointerup=canvas.onpointercancel=e=>{ptr.delete(e.pointerId);if(!drag)return;if(drag.type==='axis'&&drag.moved<3)hist.pop();if(drag.type==='box')endBox(e);else if(drag.type==='orbit'&&drag.moved<8)pick(e);else if(drag.type!=='orbit'&&drag.type!=='menu')update();if(!ptr.size)drag=null};
+canvas.onpointerup=canvas.onpointercancel=e=>{ptr.delete(e.pointerId);if(!drag)return;if(drag.type==='axis'&&drag.moved<3)hist.pop();if(drag.type==='box')endBox(e);else if(drag.type==='orbit'&&drag.moved<8)pick(e);else if(drag.type!=='orbit'&&drag.type!=='menu'&&drag.type!=='pan')update();if(!ptr.size)drag=null};
+function applyMark(n,add){const key=m=>m.o+m.type+(m.type==='face'?m.f:[m.v].flat().sort((a,b)=>a-b)),same=marks.findIndex(x=>key(x)===key(n));if(!add)marks=[n];else if(same<0)marks.push(n);else marks.splice(same,1);sub=marks[marks.length-1]||null;if(sub)sel=st.objs.findIndex(o=>o.id===sub.o)}
+function nearPick(e,add){const r=canvas.getBoundingClientRect(),m=new T.Vector2(e.clientX-r.left,e.clientY-r.top);let best=null,bd=12;scene.updateMatrixWorld(true);
+editable().forEach(o=>{const M=world(o),S=o.v.map(v=>screen(V3(v).applyMatrix4(M)));if(elem==='vert')S.forEach((p,k)=>{const d=p.distanceTo(m);if(d<bd){bd=d;best={type:'vert',v:k,o:o.id}}});else o.f.forEach(f=>f.forEach((a,j)=>{const b=f[(j+1)%f.length],A=S[a],Bp=S[b],ab=Bp.clone().sub(A),t=clamp(m.clone().sub(A).dot(ab)/(ab.lengthSq()||1),0,1),d=A.clone().addScaledVector(ab,t).distanceTo(m);if(d<bd){bd=d;best={type:'edge',v:[a,b],o:o.id}}}))});
+if(!best)return false;picked.add(best.o);applyMark(best,add);update();return true}
 function pick(e){const add=e.shiftKey||multi;let h=cast(e,root.children)[0];
-if(!h){if(mode!=='edit')picked.clear();sub=null;marks=[];sel=csel=-1;update();return}
+if(!h){if(mode==='edit'&&elem!=='face'&&nearPick(e,add))return;if(mode!=='edit')picked.clear();if(!(mode==='edit'&&add)){sub=null;marks=[]}sel=mode==='edit'?sel:-1;csel=-1;update();return}
 let g=h.object.userData.g;
 if(mode==='clay'){if(g){let best=9;st.clay.forEach((c,i)=>{if(c.g!==g)return;const d=Math.abs(sd({...c,q:new T.Quaternion().setFromEuler(new T.Euler(...c.rot.map(a=>a*Math.PI/180))).invert()},...h.point.toArray()));if(d<best){best=d;csel=i}})}update();return}
-if(mode==='edit'&&g){picked=new Set([g]);sub=null;marks=[];update();const side=$('side'),b=document.createElement('button');side.textContent='To jest glinka. Żeby edytować ściany, zamień ją na siatkę. ';b.textContent='Zamień na siatkę';b.onclick=()=>{sel=bake(g);update()};side.appendChild(b);return}
+if(mode==='edit'&&g){picked=new Set([g]);sub=null;marks=[];update();toast('To glinka. Żeby edytować ściany, kliknij „Zamień na siatkę” w panelu.');return}
 const id=g||st.objs[h.object.userData.i].id;
 if(mode==='edit'){if(!picked.has(id)){if(!add){picked.clear();marks=[]}picked.add(id)}}else choose(id,add);
 sel=st.objs.findIndex(o=>o.id===id);
 if(mode==='edit'){const o=st.objs[sel],fi=h.object.userData.map[h.faceIndex],f=o.f[fi],r=canvas.getBoundingClientRect(),m=new T.Vector2(e.clientX-r.left,e.clientY-r.top),S=f.map(k=>screen(V3(o.v[k]).applyMatrix4(world(o))));
 const near=fn=>f.map((_,k)=>k).sort((a,b)=>fn(a)-fn(b))[0];let n;
 if(elem==='face')n={type:'face',f:fi};else if(elem==='vert')n={type:'vert',v:f[near(k=>S[k].distanceTo(m))]};else{const k=near(k=>S[k].clone().add(S[(k+1)%f.length]).multiplyScalar(.5).distanceTo(m));n={type:'edge',v:[f[k],f[(k+1)%f.length]]}}
-n.o=id;const same=marks.findIndex(x=>JSON.stringify(x)===JSON.stringify(n));if(!add)marks=[n];else if(same<0)marks.push(n);else marks.splice(same,1);
-sub=marks[marks.length-1]||null;if(sub)sel=st.objs.findIndex(o=>o.id===sub.o)}
+n.o=id;applyMark(n,add)}
 update()}
-canvas.onwheel=e=>{e.preventDefault();dist=Math.max(2,Math.min(14,dist*(1+Math.sign(e.deltaY)*.1)))};
+canvas.onwheel=e=>{e.preventDefault();dist=clamp(dist*(1+Math.sign(e.deltaY)*.1),.3,300)};
 
-async function save(){let out='',n=1;const vert=(p,c)=>{out+=`v ${[p.x,p.y,p.z,c.r,c.g,c.b].map(x=>x.toFixed(4)).join(' ')}\n`;return n++};
-st.objs.filter(o=>!inf(o.id).hidden).map(expand).forEach(o=>{const m=world(o);o.f.forEach((f,i)=>{const c=new T.Color(o.fc[i]);const ids=f.map(k=>vert(V3(o.v[k]).applyMatrix4(m),o.vc?.length===o.v.length&&o.vc[k]?new T.Color(o.vc[k]):c));out+='f '+ids.join(' ')+'\n'})});
-for(const cm of clays){const g=cm.geometry,P=g.attributes.position,C=g.attributes.color,I=g.index.array,b=n;for(let i=0;i<P.count;i++)vert({x:P.getX(i),y:P.getY(i),z:P.getZ(i)},{r:C.getX(i),g:C.getY(i),b:C.getZ(i)});for(let i=0;i<I.length;i+=3)out+=`f ${b+I[i]} ${b+I[i+1]} ${b+I[i+2]}\n`}
+async function save(){let out='# Glinka\n',n=1;
+st.objs.filter(o=>!inf(o.id).hidden).map(expand).forEach(o=>{const m=world(o),flip=m.determinant()<0,ids=new Map(),pv=o.v.map(p=>V3(p).applyMatrix4(m)),vcOK=o.vc?.length===o.v.length;out+='o '+(inf(o.id).name||'obiekt').replace(/\s+/g,'_')+'\n';
+o.f.forEach((f,i)=>{const idx=f.map(k=>{const col=vcOK&&o.vc[k]?o.vc[k]:o.fc[i],key=k+'|'+col;if(!ids.has(key)){const c=new T.Color(col),p=pv[k];out+=`v ${[p.x,p.y,p.z,c.r,c.g,c.b].map(x=>x.toFixed(4)).join(' ')}\n`;ids.set(key,n++)}return ids.get(key)});out+='f '+(flip?idx.reverse():idx).join(' ')+'\n'})});
+for(const cm of clays){const g=cm.geometry,P=g.attributes.position,C=g.attributes.color,I=g.index.array,b=n;out+='o '+(inf(cm.userData.g).name||'glinka').replace(/\s+/g,'_')+'\n';for(let i=0;i<P.count;i++){out+=`v ${[P.getX(i),P.getY(i),P.getZ(i),C.getX(i),C.getY(i),C.getZ(i)].map(x=>x.toFixed(4)).join(' ')}\n`;n++}for(let i=0;i<I.length;i+=3)out+=`f ${b+I[i]} ${b+I[i+1]} ${b+I[i+2]}\n`}
 try{await dl.save({filename:'model.obj',data:out})}catch(e){}}
 
-function frame(){const w=canvas.clientWidth,h=canvas.clientHeight,r=R.getPixelRatio();if(canvas.width!==Math.floor(w*r)||canvas.height!==Math.floor(h*r)){R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
-cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,0,0);R.render(scene,cam);requestAnimationFrame(frame)}
+/* ===== WIDOK 3D: kamery, widoki, fokus, izolacja, nawigator osi ===== */
+const VIEWS={'Przód':[0,0],'Tył':[Math.PI,0],'Prawo':[Math.PI/2,0],'Lewo':[-Math.PI/2,0],'Góra':[0,1.5698],'Dół':[0,-1.5698]},TAN=Math.tan(20*Math.PI/180);
+function setView(n){const v=VIEWS[n];yaw=v[0];pitch=v[1];view.ortho=true;view.auto=true;view.name=n;ui()}
+const toCam=p=>view.ortho?new T.Vector3().setFromMatrixColumn(cam.matrixWorld,2):cam.position.clone().sub(p);
+function placeCam(){const w=canvas.clientWidth||1,h=canvas.clientHeight||1,cp=Math.cos(pitch),dir=new T.Vector3(Math.sin(yaw)*cp,Math.sin(pitch),Math.cos(yaw)*cp);cam=view.ortho?camO:camP;cam.position.copy(tgt).addScaledVector(dir,dist);cam.up.set(0,1,0);cam.lookAt(tgt);
+if(view.ortho){const hh=dist*TAN;camO.left=-hh*w/h;camO.right=hh*w/h;camO.top=hh;camO.bottom=-hh;camO.updateProjectionMatrix()}else{camP.aspect=w/h;camP.updateProjectionMatrix()}cam.updateMatrixWorld(true)}
+function panBy(dx,dy){const f=2*dist*TAN/Math.max(1,canvas.clientHeight);tgt.addScaledVector(new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0),-dx*f).addScaledVector(new T.Vector3().setFromMatrixColumn(cam.matrixWorld,1),dy*f)}
+function fit(B){if(!B||B.isEmpty())return false;const c=B.getCenter(new T.Vector3()),s=B.getSize(new T.Vector3()).length();tgt.copy(c);dist=clamp(s*2.3+1.2,2,200);return true}
+function focusSel(){const B=new T.Box3();if(mode==='edit'&&marks.length)marks.forEach(m=>{const o=byId(m.o);if(o)mverts(m).forEach(k=>B.expandByPoint(V3(o.v[k]).applyMatrix4(world(o))))});
+else if(mode==='clay'&&st.clay[csel])B.union(bounds(st.clay[csel].g));else picked.forEach(id=>B.union(bounds(id)));if(!fit(B)){if(!picked.size&&!marks.length)return frameAll();toast('Nie ma czego wyśrodkować.')}ui()}
+function frameAll(){const B=new T.Box3();allIds().forEach(id=>{if(shown(id)){try{B.union(bounds(id))}catch(e){}}});if(!fit(B)){tgt.set(0,.4,0);dist=7}ui()}
+function isolate(){if(view.iso){view.iso=null}else if(picked.size){view.iso=new Set(picked)}else return toast('Zaznacz obiekt, który chcesz odizolować.');update()}
+const NAV=[['X',[1,0,0],'#e5484d','Prawo'],['Y',[0,1,0],'#5dd05a','Góra'],['Z',[0,0,1],'#4a90ff','Przód'],['',[-1,0,0],'#e5484d','Lewo'],['',[0,-1,0],'#5dd05a','Dół'],['',[0,0,-1],'#4a90ff','Tył']],NS='http://www.w3.org/2000/svg',navEls=[];
+function navBuild(){const s=$('navg');NAV.forEach(([t,d,c,v],i)=>{const g=document.createElementNS(NS,'g'),l=document.createElementNS(NS,'line'),k=document.createElementNS(NS,'circle'),x=document.createElementNS(NS,'text');g.style.cursor='pointer';g.dataset.tip='Widok: '+v;g.dataset.name=v;g.onclick=()=>setView(v);
+l.setAttribute('stroke',c);l.setAttribute('stroke-width',2.5);k.setAttribute('fill',i<3?c:'#222');k.setAttribute('stroke',c);k.setAttribute('stroke-width',2);k.setAttribute('r',i<3?10:7);x.textContent=t;x.setAttribute('text-anchor','middle');x.setAttribute('dy','4');x.setAttribute('font-size','11');x.setAttribute('font-weight','700');x.setAttribute('fill','#111');x.style.pointerEvents='none';
+if(i<3)g.append(l);g.append(k,x);s.append(g);navEls.push({g,l,k,x})})}
+function navUpdate(){const q=cam.quaternion.clone().invert(),R0=34,P=NAV.map(([,d],i)=>{const v=V3(d).applyQuaternion(q);return{i,x:v.x*R0,y:-v.y*R0,z:v.z}});P.forEach(p=>{const e=navEls[p.i];e.l.setAttribute('x2',p.x);e.l.setAttribute('y2',p.y);e.k.setAttribute('cx',p.x);e.k.setAttribute('cy',p.y);e.x.setAttribute('x',p.x);e.x.setAttribute('y',p.y);e.g.style.opacity=p.z<-.2?.55:1});
+const ord=P.slice().sort((a,b)=>a.z-b.z).map(p=>p.i).join();if(ord!==navUpdate.o){navUpdate.o=ord;P.slice().sort((a,b)=>a.z-b.z).forEach(p=>$('navg').append(navEls[p.i].g))}
+const lab=view.name?'Ortogonalny · '+view.name:view.ortho?'Ortogonalny':'Perspektywa';if($('vlabel').textContent!==lab)$('vlabel').textContent=lab}
+function frame(){const w=canvas.clientWidth,h=canvas.clientHeight,r=R.getPixelRatio();if(!w||!h){requestAnimationFrame(frame);return}if(canvas.width!==Math.floor(w*r)||canvas.height!==Math.floor(h*r))R.setSize(w,h,false);
+placeCam();giz.scale.setScalar(Math.max(.02,(view.ortho?dist:cam.position.distanceTo(giz.position))*.146));navUpdate();R.render(scene,cam);requestAnimationFrame(frame)}
+navBuild();
 var brush={type:'wypukły',r:.35,s:.5,mirror:true};
 function normals(V,F){const N=V.map(()=>new T.Vector3());F.forEach(f=>{const n=new T.Vector3();f.forEach((a,k)=>{const p=V[a],q=V[f[(k+1)%f.length]];n.x+=(p[1]-q[1])*(p[2]+q[2]);n.y+=(p[2]-q[2])*(p[0]+q[0]);n.z+=(p[0]-q[0])*(p[1]+q[1])});f.forEach(a=>N[a].add(n))});return N.map(n=>n.normalize())}
-function divide(cc){const o=st.objs[sel];if(!cc&&mode==='edit'&&sub&&cur()&&selF(cur()).size)return splitSel();if(!o)return;if(o.f.length>8000){$('side').textContent='Siatka jest już bardzo gęsta, nie zagęszczam dalej.';return}keep();const V=o.v.map(V3),mid=l=>l.reduce((s,p)=>s.add(p),new T.Vector3()).divideScalar(l.length),FP=o.f.map(f=>mid(f.map(i=>V[i]))),E=new Map(),key=(a,b)=>a<b?a+'_'+b:b+'_'+a;o.f.forEach((f,i)=>f.forEach((a,k)=>{const b=f[(k+1)%f.length],K=key(a,b);if(!E.has(K))E.set(K,{a,b,F:[]});E.get(K).F.push(i)}));const out=V.map(p=>p.clone());if(cc){const adj=V.map(()=>({F:new Set(),E:[]}));E.forEach(e=>[e.a,e.b].forEach(i=>{adj[i].E.push(e);e.F.forEach(x=>adj[i].F.add(x))}));adj.forEach((d,i)=>{const B=d.E.filter(e=>e.F.length<2),n=d.E.length;if(B.length){if(B.length===2){out[i].multiplyScalar(6);B.forEach(e=>out[i].add(V[e.a===i?e.b:e.a]));out[i].divideScalar(8)}}else if(n){const F=mid([...d.F].map(x=>FP[x])),Rm=mid(d.E.map(e=>mid([V[e.a],V[e.b]])));out[i].multiplyScalar(n-3).add(F).addScaledVector(Rm,2).divideScalar(n)}})}E.forEach(e=>{const l=[V[e.a],V[e.b]];if(cc&&e.F.length===2)l.push(FP[e.F[0]],FP[e.F[1]]);e.i=out.push(mid(l))-1});const nf=[],nc=[];o.f.forEach((f,i)=>{const c=out.push(FP[i])-1;f.forEach((a,k)=>{const b=f[(k+1)%f.length],z=f[(k+f.length-1)%f.length];nf.push([a,E.get(key(a,b)).i,c,E.get(key(z,a)).i]);nc.push(o.fc[i])})});o.v=out.map(p=>p.toArray());o.f=nf;o.fc=nc;sub=null;update()}
-function shade(){const o=st.objs[sel];if(!o)return;keep();o.smooth=!o.smooth;update()}
-function actions(){return[...editOps(),['Zaokrąglij krawędzie',bevel],['Podziel',()=>divide(false)],['Subdivide',()=>divide(true)],[st.objs[sel]?.smooth?'Shade Flat':'Shade Smooth',shade]]}
-function menu(x,y){$('menu')?.remove();const d=document.createElement('div');d.id='menu';d.style.cssText='position:fixed;z-index:9;display:flex;flex-direction:column;gap:2px;background:#2b2b2b;border:1px solid #555;padding:4px;border-radius:6px';items().forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{d.remove();fn()};d.appendChild(b)});document.body.appendChild(d);d.style.left=Math.min(x,innerWidth-d.offsetWidth-8)+'px';d.style.top=Math.min(y,innerHeight-d.offsetHeight-8)+'px'}
-canvas.oncontextmenu=e=>{e.preventDefault();if(mode!=='paint'&&mode!=='sculpt'&&e.button===2){pick(e);menu(e.clientX,e.clientY)}};
-onkeydown=e=>{const k=e.key.toLowerCase();if(mode==='obj'&&!e.ctrlKey&&!e.metaKey){if(k==='delete'||k==='x')return removePicked();if(k==='d'&&e.shiftKey)return dup();const t={g:'move',r:'rotate',s:'scale'}[k];if(t){tool=t;ui();return}}if((k==='delete'||k==='x')&&mode==='edit')return removeSel();if(k==='a'&&!e.ctrlKey&&(mode==='edit'||mode==='obj'))return selAll();if(k==='j'&&mode==='obj')return join();if(k==='p'&&mode==='edit')return separate();if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();step(e.shiftKey);return}if(mode!=='edit'||e.ctrlKey||e.metaKey)return;if(e.shiftKey&&k==='d')return dupGeo();({g:()=>{tool='move';ui()},r:()=>{tool='rotate';ui()},s:()=>{tool='scale';ui()},f:fill,m:mergeV,l:()=>spread(true),h:shade,e:()=>grow(.3),i:()=>grow(.25,true)})[k]?.()};
+function divide(cc){const o=st.objs[sel];if(!cc&&mode==='edit'&&sub&&cur()&&selF(cur()).size)return splitSel();if(!o)return;if(o.f.length>8000){toast('Siatka jest już bardzo gęsta (limit 8000 ścian), nie zagęszczam dalej.');return}keep();const V=o.v.map(V3),mid=l=>l.reduce((s,p)=>s.add(p),new T.Vector3()).divideScalar(l.length),FP=o.f.map(f=>mid(f.map(i=>V[i]))),E=new Map(),key=(a,b)=>a<b?a+'_'+b:b+'_'+a;o.f.forEach((f,i)=>f.forEach((a,k)=>{const b=f[(k+1)%f.length],K=key(a,b);if(!E.has(K))E.set(K,{a,b,F:[]});E.get(K).F.push(i)}));const out=V.map(p=>p.clone());if(cc){const adj=V.map(()=>({F:new Set(),E:[]}));E.forEach(e=>[e.a,e.b].forEach(i=>{adj[i].E.push(e);e.F.forEach(x=>adj[i].F.add(x))}));adj.forEach((d,i)=>{const B=d.E.filter(e=>e.F.length<2),n=d.E.length;if(B.length){if(B.length===2){out[i].multiplyScalar(6);B.forEach(e=>out[i].add(V[e.a===i?e.b:e.a]));out[i].divideScalar(8)}}else if(n){const F=mid([...d.F].map(x=>FP[x])),Rm=mid(d.E.map(e=>mid([V[e.a],V[e.b]])));out[i].multiplyScalar(n-3).add(F).addScaledVector(Rm,2).divideScalar(n)}})}E.forEach(e=>{const l=[V[e.a],V[e.b]];if(cc&&e.F.length===2)l.push(FP[e.F[0]],FP[e.F[1]]);e.i=out.push(mid(l))-1});const nf=[],nc=[];o.f.forEach((f,i)=>{const c=out.push(FP[i])-1;f.forEach((a,k)=>{const b=f[(k+1)%f.length],z=f[(k+f.length-1)%f.length];nf.push([a,E.get(key(a,b)).i,c,E.get(key(z,a)).i]);nc.push(o.fc[i])})});o.v=out.map(p=>p.toArray());o.f=nf;o.fc=nc;sub=null;update()}
+function shade(v){const Lm=picked.size?[...picked].map(byId).filter(Boolean):[st.objs[sel]].filter(Boolean);if(!Lm.length)return note('Zaznacz obiekt.');keep();const val=typeof v==='boolean'?v:!Lm[0].smooth;Lm.forEach(o=>o.smooth=val);update()}
+function actions(){return[...editOps(),['Zaokrąglij krawędzie',bevel],['Zagęść',()=>divide(false)],['Subdivide',()=>divide(true)],[st.objs[sel]?.smooth?'Shade Flat':'Shade Smooth',shade]]}
+canvas.oncontextmenu=e=>{e.preventDefault();if(mode!=='paint'&&mode!=='sculpt'&&e.button===2){const h=cast(e,root.children)[0],id=h&&(h.object.userData.g||st.objs[h.object.userData.i]?.id);if(!((mode==='obj'&&id&&picked.has(id))||(mode==='edit'&&marks.length)))pick(e);menu(e.clientX,e.clientY)}};
+onkeydown=e=>{const tg=e.target;if(tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable)){if(e.key==='Escape')tg.blur();return}
+const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey,ed=mode==='edit',ob=mode==='obj';if(k==='escape'){popClose();return}
+if(ctrl&&k==='z'){e.preventDefault();step(e.shiftKey);return}if(ctrl&&k==='y'){e.preventDefault();step(true);return}
+const NP={Numpad1:'Przód',Numpad3:'Prawo',Numpad7:'Góra'},NB={Numpad1:'Tył',Numpad3:'Lewo',Numpad7:'Dół'};if(NP[e.code]){e.preventDefault();setView((ctrl?NB:NP)[e.code]);return}
+if(e.code==='Numpad5'){view.ortho=!view.ortho;view.auto=false;view.name='';ui();return}if(k==='.'||e.code==='NumpadDecimal'){focusSel();return}if(k==='home'){frameAll();return}if(k==='/'||e.code==='NumpadDivide'){isolate();return}
+if(e.altKey&&k==='z'){e.preventDefault();toggleXray();return}if(e.altKey&&k==='a'&&(ob||ed)){selNone();return}if(ctrl)return;
+if(k==='tab'){e.preventDefault();if(ob||ed)setMode(ob?'edit':'obj');return}if(k==='n'){togglePanel();return}if(k==='b'&&(ob||ed)){view.box=!view.box;ui();return}
+if(ed&&{1:'vert',2:'edge',3:'face'}[k]){setElem({1:'vert',2:'edge',3:'face'}[k]);return}
+if(k==='g'||k==='r'||k==='s'){if(ob||ed||mode==='clay'){tool={g:'move',r:'rotate',s:'scale'}[k];ui();return}}
+if(ob){if(k==='delete'||k==='x')return removePicked();if(k==='d'&&e.shiftKey)return dup();if(k==='a')return selAll();if(k==='j')return join()}
+if(ed){if(k==='delete'||k==='x')return removeSel();if(k==='a')return selAll();if(k==='p')return separate();if(e.shiftKey&&k==='d')return dupGeo();({f:fill,m:mergeV,l:()=>spread(true),h:()=>shade(),e:()=>grow(ex),i:()=>grow(ins,true)})[k]?.()}};
 function weights(o,p){const m=world(o),c=p.clone().applyMatrix4(m.clone().invert()),C=[c];if(brush.mirror)C.push(new T.Vector3(-c.x,c.y,c.z));const W=o.v.map(v=>V3(v).applyMatrix4(m));return{m,W,hits:C.map((c,side)=>{const w=c.clone().applyMatrix4(m),list=[];W.forEach((q,i)=>{const t=q.distanceTo(w)/brush.r;if(t<1){const u=Math.max(0,(t-(brush.h||0))/(1-(brush.h||0)));list.push([i,(1-u*u)**2])}});return{w,list,side}})}}
 function once(H){if(H.length<2)return H;const A=new Map(H[0].list),B=new Map(H[1].list);H[0].list=H[0].list.filter(([i,t])=>t>=(B.get(i)||0));H[1].list=H[1].list.filter(([i,t])=>t>(A.get(i)||0));return H}
 function grab(mv){const o=st.objs[sel],g=drag.grab,inv=g.m.clone().invert(),zero=new T.Vector3().applyMatrix4(inv),d=mv.clone().applyMatrix4(inv).sub(zero);g.hits.forEach(h=>h.list.forEach(([i,t])=>{if(o.mask?.length===o.v.length)t*=1-o.mask[i];o.v[i][0]+=(h.side?-d.x:d.x)*t;o.v[i][1]+=d.y*t;o.v[i][2]+=d.z*t}));draw()}
@@ -251,45 +632,53 @@ function selNone(){if(mode==='obj')picked.clear();sub=null;marks=[];update()}
 function startBox(d){d.type='box';const b=document.createElement('div');b.id='box';b.style.cssText='position:fixed;border:1px dashed #a78bfa;background:#8b5cf633;pointer-events:none;z-index:8;left:'+d.sx+'px;top:'+d.sy+'px';document.body.appendChild(b);navigator.vibrate?.(20)}
 function endBox(e){$('box')?.remove();const w=Math.abs(e.clientX-drag.sx),h=Math.abs(e.clientY-drag.sy);if(w<8&&h<8){pick(e);if(e.pointerType==='touch')menu(e.clientX,e.clientY);return}
 const r=canvas.getBoundingClientRect(),x0=Math.min(drag.sx,e.clientX)-r.left,y0=Math.min(drag.sy,e.clientY)-r.top,inside=p=>{const q=screen(p);return q.x>=x0&&q.x<=x0+w&&q.y>=y0&&q.y<=y0+h},add=e.shiftKey||multi;scene.updateMatrixWorld(true);
-if(mode==='obj'){if(!add)picked.clear();st.objs.forEach(o=>{if(inside(V3(o.pos)))picked.add(o.id)});st.clay.forEach(c=>{if(inside(V3(c.pos)))picked.add(c.g)});sel=st.objs.findIndex(o=>picked.has(o.id));picked=new Set([...picked].filter(free));update();return}
-const found=editable().flatMap(o=>{const M=world(o),W=o.v.map(v=>V3(v).applyMatrix4(M)),open=!closed(o),front=o.f.map(f=>{const n=normals(W.map(p=>p.toArray()),[f])[f[0]];return open||n.dot(cam.position.clone().sub(W[f[0]]))>0});
+if(mode==='obj'){if(!add)picked.clear();allIds().forEach(id=>{if(!free(id))return;let p=null;try{const b=bounds(id);if(!b.isEmpty())p=b.getCenter(new T.Vector3())}catch(e){}if(p&&inside(p))picked.add(id)});withGroups(picked);sel=st.objs.findIndex(o=>picked.has(o.id));picked=new Set([...picked].filter(free));update();return}
+const found=editable().flatMap(o=>{const M=world(o),W=o.v.map(v=>V3(v).applyMatrix4(M)),open=!closed(o),front=o.f.map(f=>{const n=normals(W.map(p=>p.toArray()),[f])[f[0]];return open||view.xray||n.dot(toCam(W[f[0]]))>0});
 return elements(o,(v,i)=>front[i]&&(elem==='face'?inside(v.reduce((a,k)=>a.add(W[k]),new T.Vector3()).divideScalar(v.length)):v.every(k=>inside(W[k]))))});
 const key=m=>JSON.stringify(m),old=add?marks:[],have=new Set(old.map(key));setMarks([...old,...found.filter(m=>!have.has(key(m)))])}
 function baseItems(){const c=st.clay[csel],all=[['Zaznacz wszystko',selAll],['Odznacz',selNone]];
-if(mode==='edit')return[...all,...actions(),['Wyciągnij',()=>grow(.3)],['Wstaw ścianę',()=>grow(.25,true)],['Rozłącz zaznaczone',separate],['Usuń zaznaczone',removeSel]];
-if(mode==='obj'){if(picked.size>1)return[...all,['Połącz (Join)',join]];const id=[...picked][0];if(!id)return[all[0]];if(group(id).length)return[['Zamień na siatkę',()=>{sel=bake(id);update()}],['Usuń glinkę',()=>{keep();st.clay=st.clay.filter(x=>x.g!==id);picked.clear();update()}]];return[['Zamień na glinkę',toClay]]}
-if(mode==='clay'&&c)return[['Kopiuj bryłę',()=>{keep();const n=JSON.parse(JSON.stringify(c));n.pos[0]+=.3;csel=st.clay.push(n)-1;update()}],['Zamień na siatkę',()=>{const g=c.g;sel=bake(g);picked=new Set([g]);mode='obj';update()}],[c.sharp?'Miękkie krawędzie':'Ostre krawędzie',()=>{keep();c.sharp=!c.sharp;c.k=c.sharp?0:.2;update()}]];return[]}
+if(mode==='edit')return[...all,...actions(),['Wyciągnij',()=>grow(ex)],['Wstaw ścianę',()=>grow(ins,true)],['Rozłącz zaznaczone',separate],['Usuń zaznaczone',removeSel]];
+if(mode==='obj'){if(picked.size>1)return[...all,['Połącz',join]];const id=[...picked][0];if(!id)return[all[0]];if(group(id).length)return[['Zamień na siatkę',()=>requestConvert(id)],['Usuń glinkę',()=>{keep();st.clay=st.clay.filter(x=>x.g!==id);picked.clear();update()}]];return[['Zamień na glinkę',toClay]]}
+if(mode==='clay'&&c)return[['Kopiuj bryłę',()=>{keep();const n=JSON.parse(JSON.stringify(c));n.pos[0]+=.3;csel=st.clay.push(n)-1;update()}],['Zamień na siatkę',()=>requestConvert(c.g)],[c.sharp?'Miękkie krawędzie':'Ostre krawędzie',()=>{keep();c.sharp=!c.sharp;c.k=c.sharp?0:.2;update()}]];return[]}
 const closed=o=>{const E=new Set();o.f.forEach(f=>f.forEach((a,k)=>E.add(a+'_'+f[(k+1)%f.length])));return[...E].every(e=>E.has(e.split('_').reverse().join('_')))};
-function toClay(){const o=st.objs[sel];if(!o)return;const m=world(o),W=o.v.map(v=>V3(v).applyMatrix4(m)),box=new T.Box3().setFromPoints(W),c=box.getCenter(new T.Vector3()),b=box.getSize(new T.Vector3()).multiplyScalar(.5).toArray().map(x=>Math.max(x,.05));if(!closed(o)||c.toArray().some((x,i)=>Math.abs(x)+b[i]>2.5)){$('side').textContent='Na glinkę można zamienić tylko zamkniętą bryłę mieszczącą się na siatce podłogi.';return}keep();csel=st.clay.push({g:o.id,type:'siatka',gid:String(Math.random()),v:W.map(p=>p.sub(c).toArray()),f:o.f,orig:JSON.parse(JSON.stringify(o)),from:c.toArray(),base:b,size:[...b],pos:c.toArray(),rot:[0,0,0],color:o.fc[0],k:0,sharp:!o.smooth})-1;st.objs.splice(sel,1);sel=-1;picked=new Set([o.id]);mode='clay';update()}
+function toClay(){const o=st.objs[sel];if(!o)return;const ex=expand(o),m=world(o),W=ex.v.map(v=>V3(v).applyMatrix4(m)),box=new T.Box3().setFromPoints(W),c=box.getCenter(new T.Vector3()),b=box.getSize(new T.Vector3()).multiplyScalar(.5).toArray().map(x=>Math.max(x,.05));
+if(!closed(ex))return toast('Ta siatka ma dziury (otwarte krawędzie), a glinka wymaga zamkniętej bryły. Siatka nie została zmieniona.');
+if(c.toArray().some((x,i)=>Math.abs(x)+b[i]>2.5))return toast('Bryła nie mieści się na siatce podłogi glinki (±2,5). Zmniejsz ją albo przesuń. Siatka nie została zmieniona.');
+const tri=ex.f.reduce((s,f)=>s+f.length-2,0);if(tri>1500)return toast('Siatka ma '+tri+' trójkątów – to za dużo dla glinki (limit 1500). Siatka nie została zmieniona.');
+keep();st.dabs=st.dabs.filter(d=>d.g!==o.id);csel=st.clay.push({g:o.id,type:'siatka',gid:String(Math.random()),v:W.map(p=>p.clone().sub(c).toArray()),f:ex.f.map(f=>[...f]),orig:JSON.parse(JSON.stringify(o)),c0:o.fc[0],from:c.toArray(),base:b,size:[...b],pos:c.toArray(),rot:[0,0,0],color:o.fc[0],k:0,sharp:!o.smooth})-1;st.objs.splice(sel,1);sel=-1;picked=new Set([o.id]);sub=null;marks=[];mode='clay';
+toast('Zamieniono na glinkę. Oryginalna siatka ('+o.f.length+' ścian) jest zapamiętana – „Zamień na siatkę” bez zmiany kształtu przywróci ją bez remeshu.');update()}
 var grids=new Map();
-function meshSD(s,p){const n=40,lo=s.base.map(b=>-b-.2),h=s.base.map(b=>(2*b+.4)/(n-1));let G=grids.get(s.gid);if(!G){G=new Float32Array(n*n*n);const tris=[];s.f.forEach(f=>{for(let k=1;k<f.length-1;k++)tris.push(new T.Triangle(V3(s.v[f[0]]),V3(s.v[f[k]]),V3(s.v[f[k+1]])))});const P=new T.Vector3(),C=new T.Vector3(),X=new T.Vector3(1,0,0),ray=new T.Ray();for(let k=0;k<n;k++)for(let j=0;j<n;j++){ray.set(new T.Vector3(-9,lo[1]+j*h[1]+1.3e-4,lo[2]+k*h[2]+2.1e-4),X);const hits=[];for(const t of tris)if(ray.intersectTriangle(t.a,t.b,t.c,false,C))hits.push(C.x);for(let i=0;i<n;i++){P.set(lo[0]+i*h[0],lo[1]+j*h[1],lo[2]+k*h[2]);let d=81;for(const t of tris){t.closestPointToPoint(P,C);d=Math.min(d,C.distanceToSquared(P))}G[i+n*(j+n*k)]=Math.sqrt(d)*(hits.filter(x=>x<P.x).length%2?-1:1)}}grids.set(s.gid,G)}let out=0;const u=[p.x,p.y,p.z].map((x,a)=>{const q=x*s.base[a]/s.size[a],g=(q-lo[a])/h[a],c=Math.max(0,Math.min(n-1.001,g));out+=((g-c)*h[a])**2;return c}),[i,j,k]=u.map(Math.floor),[x,y,z]=u.map(x=>x%1),v=(a,b,c)=>G[i+a+n*(j+b+n*(k+c))],L=(a,b,t)=>a+(b-a)*t,d=L(L(L(v(0,0,0),v(1,0,0),x),L(v(0,1,0),v(1,1,0),x),y),L(L(v(0,0,1),v(1,0,1),x),L(v(0,1,1),v(1,1,1),x),y),z);return(d+Math.sqrt(out))*Math.min(...s.size.map((v,a)=>v/s.base[a]))}
-const ek=(a,b)=>a<b?a+'_'+b:b+'_'+a,cur=()=>byId(sub?.o),note=t=>{$('side').textContent=t};
+function meshSD(s,p){const n=40,lo=s.base.map(b=>-b-.2),h=s.base.map(b=>(2*b+.4)/(n-1));let G=grids.get(s.gid);if(!G){G=new Float32Array(n*n*n);const tris=[];s.f.forEach(f=>{for(const[a,b,c]of triIdx(s.v,f))tris.push(new T.Triangle(V3(s.v[f[a]]),V3(s.v[f[b]]),V3(s.v[f[c]])))});const P=new T.Vector3(),C=new T.Vector3(),X=new T.Vector3(1,0,0),ray=new T.Ray();for(let k=0;k<n;k++)for(let j=0;j<n;j++){ray.set(new T.Vector3(-9,lo[1]+j*h[1]+1.3e-4,lo[2]+k*h[2]+2.1e-4),X);const hits=[];for(const t of tris)if(ray.intersectTriangle(t.a,t.b,t.c,false,C))hits.push(C.x);for(let i=0;i<n;i++){P.set(lo[0]+i*h[0],lo[1]+j*h[1],lo[2]+k*h[2]);let d=81;for(const t of tris){t.closestPointToPoint(P,C);d=Math.min(d,C.distanceToSquared(P))}G[i+n*(j+n*k)]=Math.sqrt(d)*(hits.filter(x=>x<P.x).length%2?-1:1)}}grids.set(s.gid,G)}let out=0;const u=[p.x,p.y,p.z].map((x,a)=>{const q=x*s.base[a]/s.size[a],g=(q-lo[a])/h[a],c=Math.max(0,Math.min(n-1.001,g));out+=((g-c)*h[a])**2;return c}),[i,j,k]=u.map(Math.floor),[x,y,z]=u.map(x=>x%1),v=(a,b,c)=>G[i+a+n*(j+b+n*(k+c))],L=(a,b,t)=>a+(b-a)*t,d=L(L(L(v(0,0,0),v(1,0,0),x),L(v(0,1,0),v(1,1,0),x),y),L(L(v(0,0,1),v(1,0,1),x),L(v(0,1,1),v(1,1,1),x),y),z);return(d+Math.sqrt(out))*Math.min(...s.size.map((v,a)=>v/s.base[a]))}
+const ek=(a,b)=>a<b?a+'_'+b:b+'_'+a,cur=()=>byId(sub?.o),note=t=>{if(batch){batch.msg=t;return}toast(t)};
 const vset=o=>new Set(marks.filter(m=>m.o===o.id).flatMap(mverts));
 const selF=o=>{const S=vset(o),F=new Set(marks.filter(m=>m.o===o.id&&m.type==='face').map(m=>m.f));if(!F.size)o.f.forEach((f,i)=>{if(f.every(v=>S.has(v)))F.add(i)});return F};
 const selE=o=>{const S=vset(o),E=new Map();o.f.forEach(f=>f.forEach((a,k)=>{const b=f[(k+1)%f.length];if(S.has(a)&&S.has(b))E.set(ek(a,b),[a,b])}));const own=marks.filter(m=>m.o===o.id&&m.type==='edge');return own.length?own.map(m=>m.v):[...E.values()]};
 const mk=(o,type,x)=>type==='face'?{o:o.id,type,f:x}:{o:o.id,type,v:x};
 function editXform(L,i,m){if(tool==='move')return applyVerts(L,d=>d.addScaledVector(V3(AX[i]),snap?Math.round(m*10)/10:m));const q=new T.Quaternion().setFromAxisAngle(V3(AX[i]),(snap?Math.round(m*6)*15:m*90)*Math.PI/180),k=Math.max(.05,1+m);applyVerts(L,d=>tool==='rotate'?d.applyQuaternion(q):d.setComponent(i,d.getComponent(i)*k))}
-function numericUI(side){propUI(side);const row=document.createElement('div'),def=tool==='scale'?1:0;const inp=['X','Y','Z'].map(a=>{row.append(a+' ');const i=document.createElement('input');Object.assign(i,{type:'number',step:.1,value:def});i.style.width='56px';row.appendChild(i);return i});
-const b=document.createElement('button');b.textContent=tool==='rotate'?'Obróć o (°)':tool==='scale'?'Skaluj ×':'Przesuń o';b.onclick=()=>{const L=grabVerts();if(!L.length)return note('Najpierw coś zaznacz.');const n=inp.map(i=>+i.value||0);keep();
-const q=new T.Quaternion().setFromEuler(new T.Euler(...n.map(a=>a*Math.PI/180)));applyVerts(L,d=>tool==='rotate'?d.applyQuaternion(q):tool==='scale'?d.multiply(V3(n)):d.add(V3(n)));update()};row.appendChild(b);side.appendChild(row)}
-function tidy(o){const map=new Map(),v=[],f=[],fc=[],fmap=new Map();o.f.forEach((x,i)=>{const u=x.filter((k,j)=>k!==x[(j+1)%x.length]);if(new Set(u).size<3)return;fmap.set(i,f.length);f.push(u.map(k=>{if(!map.has(k))map.set(k,v.push(o.v[k])-1);return map.get(k)}));fc.push(o.fc[i])});Object.assign(o,{v,f,fc});return map}
+
+function splitLoops(p){const seen=new Map();for(let j=0;j<p.length;j++){const k=p[j];if(seen.has(k)){const s=seen.get(k);return[...splitLoops(p.slice(s,j)),...splitLoops(p.slice(0,s).concat(p.slice(j)))]}seen.set(k,j)}return[p]}
+function tidy(o){const map=new Map(),v=[],f=[],fc=[],fmap=new Map(),hv=o.vc?.length===o.v.length,hm=o.mask?.length===o.v.length,vc=[],mask=[];const id=k=>{if(!map.has(k)){map.set(k,v.push(o.v[k])-1);if(hv)vc.push(o.vc[k]);if(hm)mask.push(o.mask[k])}return map.get(k)};
+o.f.forEach((x,i)=>{const u=x.filter((k,j)=>k!==x[(j+1)%x.length]);splitLoops(u).forEach(p=>{if(p.length<3)return;if(!fmap.has(i))fmap.set(i,f.length);f.push(p.map(id));fc.push(o.fc[i])})});
+Object.assign(o,{v,f,fc});if(hv)o.vc=vc;else delete o.vc;if(hm)o.mask=mask;else delete o.mask;tidy.fmap=fmap;return map}
 function mergeV(){const o=cur();if(!o)return;const S=[...vset(o)];if(S.length<2)return note('Zaznacz co najmniej 2 punkty.');keep();const c=S.reduce((s,k)=>s.add(V3(o.v[k])),new T.Vector3()).divideScalar(S.length);o.v[S[0]]=c.toArray();const set=new Set(S);o.f=o.f.map(f=>f.map(k=>set.has(k)?S[0]:k));const map=tidy(o);elem='vert';setMarks(map.has(S[0])?[mk(o,'vert',map.get(S[0]))]:[])}
-function dissolve(){const o=cur();if(!o)return;const E=selE(o);if(!E.length)return note('Zaznacz krawędź.');keep();let done=0;E.forEach(([p,q])=>{const has=(f,a,b)=>f&&f.some((k,j)=>k===a&&f[(j+1)%f.length]===b);let i=o.f.findIndex(f=>has(f,p,q)),j=o.f.findIndex(f=>has(f,q,p));if(i<0||j<0||i===j)return;
-const from=(f,s)=>{const n=f.indexOf(s);return[...f.slice(n),...f.slice(0,n)]},m=[...from(o.f[i],q),...from(o.f[j],p).slice(1,-1)];if(new Set(m).size!==m.length)return;o.f[i]=m;o.f[j]=null;done++});
-o.fc=o.fc.filter((_,i)=>o.f[i]);o.f=o.f.filter(Boolean);tidy(o);sub=null;update();if(!done)note('Tej krawędzi nie da się rozpuścić (brzeg siatki).')}
+function dissolve(){const o=cur();if(!o)return;const E=selE(o);if(!E.length)return note('Zaznacz krawędź (tryb Krawędź).');const has=(f,a,b)=>f&&f.some((k,j)=>k===a&&f[(j+1)%f.length]===b),from=(f,s)=>{const n=f.indexOf(s);return[...f.slice(n),...f.slice(0,n)]};
+const F=o.f.map(f=>[...f]),merged=new Set();let done=0;E.forEach(([p,q])=>{const i=F.findIndex(f=>has(f,p,q)),j=F.findIndex(f=>has(f,q,p));if(i<0||j<0||i===j)return;const m=[...from(F[i],q),...from(F[j],p).slice(1,-1)];if(new Set(m).size!==m.length)return;F[i]=m;F[j]=null;merged.delete(j);merged.add(i);done++});
+if(!done)return note('Tej krawędzi nie da się rozpuścić (brzeg siatki albo ściany już połączone).');keep();const idx=new Map();let n=0;F.forEach((f,i)=>{if(f)idx.set(i,n++)});o.fc=o.fc.filter((_,i)=>F[i]);o.f=F.filter(Boolean);tidy(o);const fm=tidy.fmap;elem='face';setMarks([...merged].map(i=>fm.get(idx.get(i))).filter(x=>x!==undefined).map(i=>mk(o,'face',i)))}
 function fill(){const o=cur()||st.objs[sel];if(!o)return;const D=new Set();o.f.forEach(f=>f.forEach((a,k)=>D.add(a+'>'+f[(k+1)%f.length])));const next=new Map();D.forEach(e=>{const[a,b]=e.split('>').map(Number);if(!D.has(b+'>'+a))next.set(b,a)});
 const S=vset(o),added=[];keep();while(next.size){let a=next.keys().next().value;const loop=[];while(next.has(a)){loop.push(a);const b=next.get(a);next.delete(a);a=b}if(a===loop[0]&&loop.length>2&&(!S.size||loop.some(k=>S.has(k)))){added.push(o.f.push(loop)-1);o.fc.push(o.fc[0])}}
-if(!added.length){hist.pop();return note('Nie ma tu otworu do wypełnienia.')}elem='face';setMarks(added.map(i=>mk(o,'face',i)))}
+if(!added.length){undoKeep();return note('Nie ma tu otworu do wypełnienia.')}elem='face';setMarks(added.map(i=>mk(o,'face',i)))}
 function dupGeo(){const o=cur();if(!o)return;const F=[...selF(o)];if(!F.length)return note('Zaznacz ściany.');keep();const map=new Map(),out=F.map(i=>{const n=o.f.push(o.f[i].map(k=>{if(!map.has(k))map.set(k,o.v.push([o.v[k][0]+.2,o.v[k][1]+.2,o.v[k][2]])-1);return map.get(k)}))-1;o.fc.push(o.fc[i]);return n});elem='face';setMarks(out.map(i=>mk(o,'face',i)))}
 function flip(){const o=cur()||st.objs[sel];if(!o)return;keep();const F=sub?selF(o):new Set();o.f.forEach((f,i)=>{if(!F.size||F.has(i))f.reverse()});update()}
 function recalc(){const o=cur()||st.objs[sel];if(!o)return;keep();const E=new Map();o.f.forEach((f,i)=>f.forEach((a,k)=>{const K=ek(a,f[(k+1)%f.length]);(E.get(K)||E.set(K,[]).get(K)).push(i)}));const has=(f,a,b)=>f.some((k,j)=>k===a&&f[(j+1)%f.length]===b),seen=new Set();
 o.f.forEach((_,s)=>{if(seen.has(s))return;seen.add(s);const comp=[s];for(let n=0;n<comp.length;n++){const f=o.f[comp[n]];[...f].forEach((a,k)=>{const b=f[(k+1)%f.length];E.get(ek(a,b)).forEach(j=>{if(seen.has(j))return;if(has(o.f[j],a,b))o.f[j].reverse();seen.add(j);comp.push(j)})})}
 let vol=0;comp.forEach(i=>{const f=o.f[i];for(let k=1;k<f.length-1;k++)vol+=V3(o.v[f[0]]).dot(V3(o.v[f[k]]).cross(V3(o.v[f[k+1]])))});if(vol<0)comp.forEach(i=>o.f[i].reverse())});update()}
-function loopCut(){const o=cur();const E=o&&selE(o);if(!E?.length)return note('Zaznacz jedną krawędź (tryb Krawędź).');const cut=new Map(),walk=[E[0]],done=new Map();
-while(walk.length){const[a,b]=walk.pop();o.f.forEach((f,i)=>{if(f.length!==4||done.has(i))return;const k=f.findIndex((x,j)=>ek(x,f[(j+1)%4])===ek(a,b));if(k<0)return;done.set(i,k);walk.push([f[(k+2)%4],f[(k+3)%4]])})}
-if(!done.size)return note('Cięcie pętlą działa przez ściany czworokątne.');keep();const mid=(a,b)=>{const K=ek(a,b);if(!cut.has(K))cut.set(K,o.v.push(V3(o.v[a]).add(V3(o.v[b])).multiplyScalar(.5).toArray())-1);return cut.get(K)},lines=[];
-done.forEach((k,i)=>{const f=o.f[i],p=n=>f[(k+n)%4],m=mid(p(0),p(1)),n=mid(p(2),p(3));o.f[i]=[p(0),m,n,p(3)];o.f.push([m,p(1),p(2),n]);o.fc.push(o.fc[i]);lines.push([m,n])});
-o.f=o.f.map(f=>f.flatMap((a,k)=>{const m=cut.get(ek(a,f[(k+1)%f.length]));return m===undefined?[a]:[a,m]}));elem='edge';setMarks(lines.map(v=>mk(o,'edge',v)))}
+function loopCut(){const o=cur(),E=o&&selE(o);if(!E?.length)return note('Zaznacz jedną krawędź (tryb Krawędź).');const N=Math.max(1,Math.round(lcN)),walk=[E[0]],done=new Map();
+const crossed=new Set();while(walk.length){const[a,b]=walk.pop();o.f.forEach((f,i)=>{if(f.length!==4)return;const k=f.findIndex((x,j)=>ek(x,f[(j+1)%4])===ek(a,b));if(k<0)return;if(done.has(i)){if((done.get(i)-k)%2)crossed.add(i);return}done.set(i,k);walk.push([f[(k+2)%4],f[(k+3)%4]])})}
+crossed.forEach(i=>done.delete(i));
+if(!done.size)return note('Cięcie pętlą działa przez ściany czworokątne.');keep();
+const cut=new Map(),pts=(a,b)=>{const K=ek(a,b);if(!cut.has(K)){const lo=a<b?a:b,hi=a<b?b:a,Ls=[];for(let t=1;t<=N;t++)Ls.push(o.v.push(V3(o.v[lo]).lerp(V3(o.v[hi]),t/(N+1)).toArray())-1);cut.set(K,Ls)}const Ls=cut.get(K);return a<b?Ls:[...Ls].reverse()},lines=[];
+done.forEach((k,i)=>{const f=o.f[i],p=n=>f[(k+n)%4],A=[p(0),...pts(p(0),p(1)),p(1)],Q=[p(3),...pts(p(3),p(2)),p(2)];o.f[i]=[A[0],A[1],Q[1],Q[0]];for(let t=1;t<=N;t++){o.f.push([A[t],A[t+1],Q[t+1],Q[t]]);o.fc.push(o.fc[i]);lines.push([A[t],Q[t]])}});
+o.f=o.f.map((f,idx)=>done.has(idx)?f:f.flatMap((a,k)=>{const b=f[(k+1)%f.length];return cut.has(ek(a,b))?[a,...pts(a,b)]:[a]}));elem='edge';setMarks(lines.map(v=>mk(o,'edge',v)))}
 function extrudeEdges(amount){const o=cur();if(!o)return;const E=selE(o),D=new Map();o.f.forEach(f=>f.forEach((a,k)=>D.set(a+'>'+f[(k+1)%f.length],f)));
 const B=E.map(([a,b])=>D.has(a+'>'+b)&&D.has(b+'>'+a)?null:D.has(a+'>'+b)?[a,b]:[b,a]).filter(Boolean);if(!B.length)return note('Wyciągać można krawędzie na brzegu otworu lub płaszczyzny.');keep();
 const mean=l=>l.reduce((s,k)=>s.add(V3(o.v[k])),new T.Vector3()).divideScalar(l.length),map=new Map(),out=[];B.forEach(([a,b])=>{const dir=mean([a,b]).sub(mean(D.get(a+'>'+b))).setLength(amount),up=k=>{if(!map.has(k))map.set(k,o.v.push(V3(o.v[k]).add(dir).toArray())-1);return map.get(k)};const a2=up(a),b2=up(b);o.f.push([b,a,a2,b2]);o.fc.push(o.fc[0]);out.push([a2,b2])});elem='edge';setMarks(out.map(v=>mk(o,'edge',v)))}
@@ -299,7 +688,7 @@ function spread(all){setMarks(editable().flatMap(o=>{let S=vset(o),n;do{n=S.size
 function shrink(){setMarks(editable().flatMap(o=>{const S=vset(o),N=new Set(S);o.f.forEach(f=>{if(!f.every(k=>S.has(k)))f.forEach(k=>N.delete(k))});return pickV(o,N)}))}
 function edgeLoop(){const o=cur(),E=o&&selE(o);if(!E?.length)return note('Zaznacz krawędź.');const out=new Map([[ek(...E[0]),E[0]]]),faces=(a,b)=>o.f.filter(f=>f.includes(a)&&f.includes(b));
 [E[0],[...E[0]].reverse()].forEach(([a,b])=>{for(let n=0;n<999;n++){const near=new Set();o.f.forEach(f=>f.forEach((x,k)=>{const y=f[(k+1)%f.length];if(x===b)near.add(y);if(y===b)near.add(x)}));if(near.size!==4)break;const F=faces(a,b),c=[...near].find(c=>c!==a&&!F.some(f=>f.includes(c)));if(c===undefined||out.has(ek(b,c)))break;out.set(ek(b,c),[b,c]);a=b;b=c}});elem='edge';setMarks([...out.values()].map(v=>mk(o,'edge',v)))}
-function editOps(){return[['Loop Cut',loopCut],['Bridge',bridge],['Scal punkty',mergeV],['Rozpuść',dissolve],['Wypełnij',fill],['Duplikuj',dupGeo],['Pętla',edgeLoop],['Połączone',()=>spread(true)],['Rozszerz',()=>spread(false)],['Zmniejsz',shrink],['Odwróć zazn.',invert],['Odwróć normalne',flip],['Przelicz normalne',recalc]]}
+function editOps(){return[['Loop Cut',loopCut],['Bridge',bridge],['Scal punkty',mergeV],['Rozpuść',dissolve],['Wypełnij',fill],['Duplikuj',dupGeo],['Pętla krawędzi',edgeLoop],['Połączone',()=>spread(true)],['Rozszerz',()=>spread(false)],['Zmniejsz',shrink],['Odwróć zaznaczenie',invert],['Odwróć normalne',flip],['Przelicz normalne',recalc]]}
 function splitSel(){const o=cur(),F=selF(o);keep();const mid=new Map(),m=(a,b)=>{const K=ek(a,b);if(!mid.has(K))mid.set(K,o.v.push(V3(o.v[a]).add(V3(o.v[b])).multiplyScalar(.5).toArray())-1);return mid.get(K)},out=[];
 [...F].forEach(i=>{const f=o.f[i],n=f.length,c=o.v.push(f.reduce((s,k)=>s.add(V3(o.v[k])),new T.Vector3()).divideScalar(n).toArray())-1,q=f.map((a,k)=>[a,m(a,f[(k+1)%n]),c,m(f[(k+n-1)%n],a)]);o.f[i]=q[0];out.push(i);q.slice(1).forEach(x=>{out.push(o.f.push(x)-1);o.fc.push(o.fc[i])})});
 const done=new Set(out);o.f=o.f.map((f,i)=>done.has(i)?f:f.flatMap((a,k)=>{const x=mid.get(ek(a,f[(k+1)%f.length]));return x===undefined?[a]:[a,x]}));elem='face';setMarks(out.map(i=>mk(o,'face',i)))}
@@ -315,30 +704,26 @@ const strips=[];o.f.forEach((f,i)=>f.forEach((a,k)=>{const b=f[(k+1)%f.length];i
 hot.forEach(a=>{const start=o.f.findIndex(f=>f.includes(a));let x=start;const loop=[];do{loop.push(...[...corner.get(x+'_'+a)].reverse());const F=o.f[x],z=F[(F.indexOf(a)+F.length-1)%F.length];x=dir.get(a+'_'+z)}while(x!==start&&loop.length<99);const u=loop.filter((k,n)=>k!==loop[(n+1)%loop.length]);if(u.length>2){nf.push(u);nc.push(o.fc[start])}});
 Object.assign(o,{v:nv,f:nf,fc:nc});const before=o.f.length;tidy(o);sub=null;marks=[];if(mode==='edit'&&before===o.f.length){elem='face';setMarks(strips.map(i=>mk(o,'face',i)))}else update()}
 function bridge(){const o=cur(),F=o?[...selF(o)]:[];if(F.length!==2||o.f[F[0]].length!==o.f[F[1]].length)return note('Zaznacz dokładnie dwie ściany o tej samej liczbie punktów.');
-const A=o.f[F[0]],B=o.f[F[1]],n=A.length;if(A.some(k=>B.includes(k)))return note('Ściany nie mogą się stykać.');keep();
-const at=(off,k)=>B[((off-k)%n+n)%n],cost=off=>A.reduce((s,a,k)=>s+V3(o.v[a]).distanceTo(V3(o.v[at(off,k)])),0),off=[...A.keys()].sort((a,b)=>cost(a)-cost(b))[0],c=o.fc[F[0]];
-const used=new Set();o.f.forEach((f,i)=>{if(!F.includes(i))f.forEach((x,k)=>used.add(x+'>'+f[(k+1)%f.length]))});if(A.some((a,k)=>used.has(a+'>'+A[(k+1)%n]))){hist.pop();return note('Te ściany są już połączone bokami.')}
-o.fc=o.fc.filter((_,i)=>!F.includes(i));o.f=o.f.filter((_,i)=>!F.includes(i));A.forEach((a,k)=>{o.f.push([a,A[(k+1)%n],at(off,k+1),at(off,k)]);o.fc.push(c)});sub=null;update()}
-var listOpen=false;
+const A=o.f[F[0]],B2=o.f[F[1]],n=A.length;if(A.some(k=>B2.includes(k)))return note('Ściany nie mogą się stykać.');
+const at=(off,k)=>B2[((off-k)%n+n)%n],cost=off=>A.reduce((s,a,k)=>s+V3(o.v[a]).distanceTo(V3(o.v[at(off,k)])),0),off=[...A.keys()].sort((a,b)=>cost(a)-cost(b))[0],c=o.fc[F[0]],used=new Set();
+o.f.forEach((f,i)=>{if(!F.includes(i))f.forEach((x,k)=>used.add(ek(x,f[(k+1)%f.length])))});if(A.some((a,k)=>used.has(ek(a,at(off,k)))))return note('Te ściany są już połączone – most nie ma gdzie przejść.');keep();
+o.fc=o.fc.filter((_,i)=>!F.includes(i));o.f=o.f.filter((_,i)=>!F.includes(i));const out=[];A.forEach((a,k)=>{out.push(o.f.push([a,A[(k+1)%n],at(off,k+1),at(off,k)])-1);o.fc.push(c)});elem='face';setMarks(out.map(i=>mk(o,'face',i)))}
+
 function inf(id){return(st.meta??={})[id]??={}}
-const free=id=>!inf(id).hidden&&!inf(id).locked;
+const shown=id=>!inf(id).hidden&&(!view.iso||view.iso.has(id)),free=id=>shown(id)&&!inf(id).locked;
 const allIds=()=>[...st.objs.map(o=>o.id),...new Set(st.clay.map(c=>c.g))];
-function renderList(){let d=$('list');if(!listOpen){d?.remove();return}if(!d){d=document.createElement('div');d.id='list';d.style.cssText='position:fixed;right:6px;top:30%;z-index:7;width:230px;max-height:38%;overflow:auto;background:#2b2b2bee;border:1px solid #555;border-radius:6px;padding:4px';document.body.appendChild(d)}d.textContent='';
-allIds().forEach(id=>{const m=inf(id),row=document.createElement('div');row.style.cssText='display:flex;gap:3px;margin:2px 0';const b=(t,fn,on,title)=>{const x=document.createElement('button');x.textContent=t;x.title=title||'';x.className=on?'on':'';x.onclick=fn;row.appendChild(x);return x};
-b((st.objs.some(o=>o.id===id)?'▦ ':'● ')+m.name,e=>{if(!free(id))return;choose(id,e.shiftKey||multi);sel=st.objs.findIndex(o=>o.id===id);mode='obj';sub=null;update()},picked.has(id)).style.cssText='flex:1;text-align:left;overflow:hidden';
-b(m.hidden?'🚫':'👁',()=>{keep();m.hidden=!m.hidden;picked.delete(id);sub=null;update()},false,'Ukryj lub pokaż');b(m.locked?'🔒':'🔓',()=>{keep();m.locked=!m.locked;picked.delete(id);sub=null;update()},false,'Zablokuj');d.appendChild(row);
-if(picked.size===1&&picked.has(id)){const i=document.createElement('input');i.value=m.name;i.title='Nazwa';i.style.width='100%';i.onchange=()=>{keep();m.name=i.value.trim()||m.name;update()};d.appendChild(i)}})}
+
 const isMesh=id=>st.objs.find(o=>o.id===id);
-function bounds(id){const o=isMesh(id);if(o){const M=world(o);return new T.Box3().setFromPoints(o.v.map(p=>V3(p).applyMatrix4(M)))}const c=clays.find(m=>m.userData.g===id);c.geometry.computeBoundingBox();return c.geometry.boundingBox.clone()}
+function bounds(id){const o=isMesh(id);if(o){const M=world(o);return new T.Box3().setFromPoints(o.v.map(p=>V3(p).applyMatrix4(M)))}const c=clays.find(m=>m.userData.g===id);if(!c)return new T.Box3();c.geometry.computeBoundingBox();return c.geometry.boundingBox.clone()}
 function shift(id,d){const o=isMesh(id),add=p=>p.map((x,i)=>x+d[i]);if(o)o.pos=add(o.pos);else{group(id).forEach(c=>c.pos=add(c.pos));st.dabs.forEach(t=>{if(t.g===id)t.p=add(t.p)})}}
 function applyT(o){const M=world(o),p=V3(o.pos);o.v=o.v.map(v=>V3(v).applyMatrix4(M).sub(p).toArray());o.rot=[0,0,0];o.scale=[1,1,1]}
 function mirrorObj(a){keep();picked.forEach(id=>{const o=isMesh(id),flip=p=>p.map((x,i)=>i===a?-x:x);if(o){applyT(o);o.v=o.v.map(flip);o.f.forEach(f=>f.reverse());return}
 const c=bounds(id).getCenter(new T.Vector3()).getComponent(a),over=p=>p.map((x,i)=>i===a?2*c-x:x);group(id).forEach(s=>{s.pos=over(s.pos);s.rot=s.rot.map((r,i)=>i===a?r:-r);if(s.type==='siatka'){s.v=s.v.map(flip);s.f=s.f.map(f=>[...f].reverse());s.gid=uid();delete s.orig}});st.dabs.forEach(t=>{if(t.g===id)t.p=over(t.p)})});update()}
 function align(a){const ids=[...picked],to=bounds(ids.at(-1)).getCenter(new T.Vector3()).getComponent(a);keep();ids.slice(0,-1).forEach(id=>{const d=[0,0,0];d[a]=to-bounds(id).getCenter(new T.Vector3()).getComponent(a);shift(id,d)});update()}
-function floor(){keep();picked.forEach(id=>shift(id,[0,-bounds(id).min.y,0]));update()}
+function floor(){keep();picked.forEach(id=>{const b=bounds(id);if(!b.isEmpty())shift(id,[0,-b.min.y,0])});update()}
 function origin(bottom){keep();picked.forEach(id=>{const o=isMesh(id);if(!o)return;const b=bounds(id),c=b.getCenter(new T.Vector3());if(bottom===true)c.y=b.min.y;if(bottom==='xmin')c.x=b.min.x;if(bottom==='xmax')c.x=b.max.x;applyT(o);const d=c.sub(V3(o.pos));o.v=o.v.map(v=>V3(v).sub(d).toArray());o.pos=V3(o.pos).add(d).toArray()});update()}
 function resetT(){keep();picked.forEach(id=>{const o=isMesh(id);if(o){o.rot=[0,0,0];o.scale=[1,1,1]}else group(id).forEach(s=>s.rot=[0,0,0])});update()}
-function objOps(){const X=['X','Y','Z'];return[...X.map((n,a)=>['Lustro '+n,()=>mirrorObj(a)]),...(picked.size>1?X.map((n,a)=>['Wyrównaj '+n,()=>align(a)]):[]),['Na podłogę',floor],['Zeruj obrót/skalę',resetT],...([...picked].some(isMesh)?[['Środek na geometrii',()=>origin(false)],['Środek na spodzie',()=>origin(true)],['Środek na boku X−',()=>origin('xmin')],['Środek na boku X+',()=>origin('xmax')]]:[])]}
+function objOps(){const X=['X','Y','Z'];return[...X.map((n,a)=>['Lustro '+n,()=>mirrorObj(a)]),...(picked.size>1?X.map((n,a)=>['Wyrównaj '+n,()=>align(a)]):[]),['Na podłogę',floor],['Zeruj obrót/skalę',resetT],['Zastosuj transformacje',applyTAll],...([...picked].some(isMesh)?[['Środek na geometrii',()=>origin(false)],['Środek na spodzie',()=>origin(true)],['Środek na boku X−',()=>origin('xmin')],['Środek na boku X+',()=>origin('xmax')]]:[])]}
 function items(){if(mode!=='obj'||!picked.size)return baseItems();const l=baseItems();if(!l.some(x=>x[0]==='Zaznacz wszystko'))l.unshift(['Zaznacz wszystko',selAll]);return[...l,...objOps(),...modOps(),...(picked.size>1?[['Grupuj',group2]]:[]),...([...picked].some(id=>inf(id).grp)?[['Rozgrupuj',ungroup]]:[])]}
 var pb={tool:'brush',r:.18,a:1,h:.6,sym:false},paintId=null;
 const fall=(t,h)=>{const u=Math.max(0,(t-h)/(1-h||1e-3));return u>=1?0:(1-u*u)**2};
@@ -359,30 +744,23 @@ var envTex=null;
 function env(){if(!envTex){const sc=new T.Scene(),g=new T.SphereGeometry(10,24,16),P=g.attributes.position,C=[];for(let i=0;i<P.count;i++){const t=(P.getY(i)+10)/20,c=new T.Color('#35322f').lerp(new T.Color('#dfe8f5'),t*t);C.push(c.r,c.g,c.b)}g.setAttribute('color',new T.Float32BufferAttribute(C,3));sc.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})));envTex=new T.PMREMGenerator(R).fromScene(sc).texture}return envTex}
 function applyMat(m,id){const q=inf(id).mat;if(!q)return;if(q.tex)triplanar(m,q.tex,q.ts||1);const M=m.material;M.roughness=q.rough??.7;M.metalness=q.metal??0;if((q.opacity??1)<1){M.transparent=true;M.opacity=q.opacity;M.depthWrite=false}if(q.emit){M.emissive.set(q.emitC||'#ffffff');M.emissiveIntensity=q.emit}const refl=q.refl??(q.metal?1:.25);if(refl){M.envMap=env();M.envMapIntensity=refl}}
 function outline(m){const g=m.geometry,P=g.attributes.position,N=g.attributes.normal,o=[];for(let i=0;i<P.count;i++)o.push(P.getX(i)+N.getX(i)*.018,P.getY(i)+N.getY(i)*.018,P.getZ(i)+N.getZ(i)*.018);const e=new T.BufferGeometry();e.setAttribute('position',new T.Float32BufferAttribute(o,3));if(g.index)e.setIndex(g.index);m.add(new T.Mesh(e,new T.MeshBasicMaterial({color:V,side:T.BackSide})))}
-function paintUI(side){const b=(t,fn,on,to=side)=>{const x=document.createElement('button');x.textContent=t;x.className=on?'on':'';x.onclick=fn;to.appendChild(x)};
-[['brush','Pędzel'],['erase','Gumka'],['pick','Pipeta'],['face','Ściana'],['all','Cały obiekt']].forEach(([k,n])=>b(n,()=>{pb.tool=k;ui()},pb.tool===k));b('Symetria',()=>{pb.sym=!pb.sym;ui()},pb.sym);
-const c=document.createElement('input');c.type='color';c.value=color;c.onchange=()=>color=c.value;side.appendChild(c);
-const range=(n,min,max,val,set,done)=>{const l=document.createElement('label');l.textContent=n;const i=document.createElement('input');Object.assign(i,{type:'range',min,max,step:.01,value:val});let go=false;i.oninput=()=>{if(done&&!go){keep();go=true}set(+i.value)};if(done)i.onchange=()=>{go=false;update()};l.appendChild(i);side.appendChild(l)};
-range('Rozmiar',.04,.8,pb.r,v=>pb.r=v);range('Krycie',.05,1,pb.a,v=>pb.a=v);range('Twardość',0,.95,pb.h,v=>pb.h=v);
-const id=paintId&&allIds().includes(paintId)?paintId:[...picked][0]||allIds()[0];if(!id)return;const q=()=>inf(id).mat??={rough:.7,metal:0};
-const h=document.createElement('div');h.textContent='Materiał: '+inf(id).name;side.appendChild(h);
-Object.entries(PRESETS).forEach(([n,p])=>b(n,()=>{keep();const{c,...m}=p;inf(id).mat={...m};if(c){const k=color;color=c;fill1(id);color=k}update()}));
-[['Szorstkość','rough',.7],['Metaliczność','metal',0],['Krycie mat.','opacity',1],['Emisja','emit',0],['Odbicia','refl',.25]].forEach(([n,k,d])=>range(n,0,k==='refl'?2:1,inf(id).mat?.[k]??d,v=>q()[k]=v,true));texUI(side,id)}
-const SAY=t=>{$('side').textContent=t};
+
+const SAY=t=>toast(t);
 async function saveProj(){try{await dl.save({filename:'projekt-glinka.json',data:JSON.stringify(st)})}catch(e){SAY('Nie udało się zapisać pliku.')}}
 function parseProject(text){const d=JSON.parse(text),n=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);
 if(!Array.isArray(d.objs)||!Array.isArray(d.clay)||!Array.isArray(d.dabs)||!d.objs.every(o=>n(o.pos)&&n(o.rot)&&n(o.scale)&&o.v.every(n)&&o.f.every(f=>f.every(k=>k>=0&&k<o.v.length))&&o.fc.length===o.f.length)||!d.clay.every(c=>n(c.pos)&&n(c.size)&&n(c.rot)))throw 0;return d}
 function parseObj(text){const V=[],F=[],C=[];text.split('\n').forEach(l=>{const t=l.trim().split(/\s+/);if(t[0]==='v'){V.push(t.slice(1,4).map(Number));C.push(t.length>=7?'#'+new T.Color(+t[4],+t[5],+t[6]).getHexString():null)}else if(t[0]==='f'){const f=t.slice(1).map(x=>{const k=parseInt(x);return k<0?V.length+k:k-1});if(f.length>2)F.push(f)}});
-if(!F.length||!V.every(p=>p.every(Number.isFinite))||!F.every(f=>f.every(k=>k>=0&&k<V.length)))throw 0;const o={v:V,f:F,fc:F.map(f=>C[f[0]]||'#b9bec6'),pos:[0,0,0],rot:[0,0,0],scale:[1,1,1],id:uid()};tidy(o);return o}
-function openText(name,text){try{if(/\.obj$/i.test(name)){const o=parseObj(text);keep();st.objs.push(o);picked=new Set([o.id])}else{const d=parseProject(text);keep();st=d;picked=new Set();sel=csel=-1}sub=null;mode='obj';update()}catch(e){SAY('Tego pliku nie da się otworzyć. Potrzebny jest projekt Glinki (.json) albo model .obj.')}}
+if(!F.length||!V.every(p=>p.every(Number.isFinite))||!F.every(f=>f.every(k=>k>=0&&k<V.length)))throw 0;
+const fc=F.map(f=>C[f[0]]||'#b9bec6'),mp=new Map(),V2=[],rm=V.map((p,i)=>{const key=p.map(x=>x.toFixed(5)).join()+'|'+(C[i]||'');if(!mp.has(key))mp.set(key,V2.push(p)-1);return mp.get(key)}),bb=new T.Box3().setFromPoints(V2.map(V3)),c=bb.getCenter(new T.Vector3()),sz=Math.max(...bb.getSize(new T.Vector3()).toArray()),k=sz>30||sz<.1?2/(sz||1):1;
+const o={v:V2.map(p=>V3(p).sub(c).multiplyScalar(k).toArray()),f:F.map(f=>f.map(i=>rm[i])),fc,pos:c.clone().multiplyScalar(k).toArray(),rot:[0,0,0],scale:[1,1,1],id:uid()};tidy(o);return o}
+function openText(name,text){try{if(/\.obj$/i.test(name)){const o=parseObj(text);keep();st.objs.push(o);picked=new Set([o.id])}else{const d=parseProject(text);keep();st=d;picked=new Set();sel=csel=-1}sub=null;marks=[];view.iso=null;mode='obj';update();frameAll()}catch(e){SAY('Tego pliku nie da się otworzyć. Potrzebny jest projekt Glinki (.json) albo model .obj.')}}
 function openFile(){const i=document.createElement('input');i.type='file';i.accept='.json,.obj';i.onchange=async()=>{const f=i.files[0];if(!f)return;if(f.size>8e6)return SAY('Plik jest za duży (limit 8 MB).');openText(f.name,await f.text())};i.click()}
-function fileMenu(){$('menu')?.remove();const d=document.createElement('div');d.id='menu';d.style.cssText='position:fixed;z-index:9;left:8px;top:96px;display:flex;flex-direction:column;gap:3px;background:#2b2b2b;border:1px solid #555;padding:4px;border-radius:6px';
-[['Nowy projekt',()=>{keep();st={objs:[prim('kostka')],clay:[],dabs:[]};picked=new Set();sub=null;sel=csel=-1;mode='obj';update()}],['Otwórz / importuj',openFile],...(dl?[['Zapisz projekt',saveProj],['Eksport OBJ',save]]:[]),['Zamknij',()=>{}]].forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{d.remove();fn()};d.appendChild(b)});document.body.appendChild(d)}
+
 function withGroups(set){const g=new Set([...set].map(id=>inf(id).grp).filter(Boolean));allIds().forEach(id=>{if(g.has(inf(id).grp)&&free(id))set.add(id)});return set}
 function choose(id,add){if(add&&picked.has(id)){const g=inf(id).grp;[...picked].forEach(x=>{if(x===id||(g&&inf(x).grp===g))picked.delete(x)})}else{if(!add)picked=new Set();picked.add(id);withGroups(picked)}}
 function group2(){keep();const g=uid();picked.forEach(id=>inf(id).grp=g);update()}
 function ungroup(){keep();picked.forEach(id=>delete inf(id).grp);update()}
-function copyMeta(from,to,grps){const{name,grp,...m}=inf(from);st.meta[to]=JSON.parse(JSON.stringify(m));if(grp){if(!grps.has(grp))grps.set(grp,uid());st.meta[to].grp=grps.get(grp)}}
+function copyMeta(from,to,grps){const{name,grp,src,...m}=inf(from);st.meta[to]=JSON.parse(JSON.stringify(m));if(grp){if(!grps.has(grp))grps.set(grp,uid());st.meta[to].grp=grps.get(grp)}}
 var prop=false,prad=.6,msym=false;const texes=new Map();
 function texture(url){let t=texes.get(url);if(!t){t=new T.TextureLoader().load(url);t.wrapS=t.wrapT=T.RepeatWrapping;texes.set(url,t)}return t}
 function triplanar(m,url,scale){const g=m.geometry;g.computeBoundingBox();const off=g.boundingBox.getCenter(new T.Vector3()),tex=texture(url);
@@ -395,8 +773,7 @@ Słoje:x=>{x.fillStyle='#a9743f';x.fillRect(0,0,512,512);x.strokeStyle='#6e4524'
 Szachownica:x=>{for(let i=0;i<64;i++){x.fillStyle=(i+(i>>3))%2?'#333':'#eee';x.fillRect((i%8)*64,(i>>3)*64,64,64)}}};
 function setTex(id,url){keep();const m=inf(id).mat??={rough:.7,metal:0};if(url){m.tex=url;const k=color;color='#ffffff';fill1(id);color=k}else delete m.tex;update()}
 function loadImage(id){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>setTex(id,square(x=>{const s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,512,512)}));im.onerror=()=>SAY('Nie udało się odczytać obrazka.');im.src=r.result};r.readAsDataURL(f)};i.click()}
-function texUI(side,id){const row=document.createElement('div'),b=(t,fn)=>{const x=document.createElement('button');x.textContent=t;x.onclick=fn;row.appendChild(x)};row.append('Tekstura: ');b('Z pliku',()=>loadImage(id));Object.entries(MADE).forEach(([n,d])=>b(n,()=>setTex(id,square(d))));b('Usuń',()=>setTex(id,null));side.appendChild(row);
-if(inf(id).mat?.tex){const l=document.createElement('label');l.textContent='Skala tekst.';const i=document.createElement('input');Object.assign(i,{type:'range',min:.2,max:4,step:.1,value:inf(id).mat.ts||1});i.onchange=()=>{keep();inf(id).mat.ts=+i.value;update()};l.appendChild(i);side.appendChild(l)}}
+
 function grabVerts(){const seen=new Map();marks.forEach(m=>{const o=byId(m.o);mverts(m).forEach(k=>seen.set(m.o+':'+k,{o,k,f:1,w:V3(o.v[k]).applyMatrix4(world(o))}))});
 const sel1=[...seen.values()],objs=new Set(sel1.map(x=>x.o));
 if(prop)objs.forEach(o=>{const M=world(o),mine=sel1.filter(x=>x.o===o);o.v.forEach((v,k)=>{if(seen.has(o.id+':'+k))return;const w=V3(v).applyMatrix4(M);let d=1e9;for(const x of mine)d=Math.min(d,w.distanceTo(x.w));if(d<prad)seen.set(o.id+':'+k,{o,k,w,f:(1-(d/prad)**2)**2})})});
@@ -404,20 +781,28 @@ const L=[...seen.values()];L.pairs=[];if(msym)L.forEach(x=>{const v=x.o.v[x.k];i
 function applyVerts(L,fn){const S=L.filter(x=>x.f===1),p=S.reduce((s,x)=>s.add(x.w),new T.Vector3()).divideScalar(S.length||1);
 L.forEach(x=>{const q=fn(x.w.clone().sub(p)).add(p);x.o.v[x.k]=x.w.clone().lerp(q,x.f).applyMatrix4(world(x.o).invert()).toArray()});
 L.pairs.forEach(([o,k,j])=>{if(k===j)o.v[k]=[0,o.v[k][1],o.v[k][2]];else o.v[j]=[-o.v[k][0],o.v[k][1],o.v[k][2]]})}
-function propUI(side){const row=document.createElement('div'),b=(t,on,fn)=>{const x=document.createElement('button');x.textContent=t;x.className=on?'on':'';x.onclick=fn;row.appendChild(x)};b('Proporcjonalnie',prop,()=>{prop=!prop;ui()});b('Symetria X',msym,()=>{msym=!msym;ui()});side.appendChild(row);
-if(prop){const l=document.createElement('label');l.textContent='Zasięg';const i=document.createElement('input');Object.assign(i,{type:'range',min:.1,max:2.5,step:.05,value:prad});i.oninput=()=>prad=+i.value;l.appendChild(i);side.appendChild(l)}}
+
 function copies(o){const mo=o.mod;if(!mo)return[];let L=[new T.Matrix4()];['x','y','z'].forEach((a,i)=>{if(mo['m'+a]){const S=new T.Matrix4().makeScale(i===0?-1:1,i===1?-1:1,i===2?-1:1);L=[...L,...L.map(m=>S.clone().multiply(m))]}});
 if(mo.n>1){const base=L;L=[];for(let k=0;k<mo.n;k++)base.forEach(m=>L.push(new T.Matrix4().makeTranslation(...mo.d.map(x=>x*k)).multiply(m)))}return L.slice(1)}
 function expand(o){const C=copies(o);if(!C.length)return o;const v=[...o.v.map(p=>[...p])],f=o.f.map(x=>[...x]),fc=[...o.fc],vc=o.vc?.length===o.v.length?[...o.vc]:null;
 C.forEach(M=>{const n=v.length,flip=M.determinant()<0;o.v.forEach(p=>v.push(V3(p).applyMatrix4(M).toArray()));o.f.forEach((x,i)=>{const y=x.map(k=>k+n);f.push(flip?y.reverse():y);fc.push(o.fc[i])});if(vc)vc.push(...o.vc)});
 const q={...o,v,f,fc};if(vc)q.vc=vc;return q}
 function weld(o){const m=new Map(),remap=o.v.map(p=>{const k=p.map(x=>Math.round(x*1e4)).join();if(!m.has(k))m.set(k,m.size);return m.get(k)}),v=[];o.v.forEach((p,i)=>{if(!v[remap[i]])v[remap[i]]=p});o.v=v;o.f=o.f.map(f=>f.map(k=>remap[k]));const cnt=new Map(),key=f=>[...new Set(f)].sort((x,y)=>x-y).join();o.f.forEach(f=>cnt.set(key(f),(cnt.get(key(f))||0)+1));const keep2=o.f.map(f=>cnt.get(key(f))<2);o.fc=o.fc.filter((_,i)=>keep2[i]);o.f=o.f.filter((_,i)=>keep2[i]);delete o.vc;tidy(o)}
-function applyMods(){keep();picked.forEach(id=>{const o=byId(id);if(!o?.mod)return;const e=expand(o);o.v=e.v;o.f=e.f;o.fc=e.fc;o.vc=e.vc;delete o.mod;weld(o)});update()}
-function setMod(fn){keep();picked.forEach(id=>{const o=byId(id);if(o)fn(o.mod??={mx:false,my:false,mz:false,n:1,d:[1,0,0]})});update()}
+function applyMods(){keep();picked.forEach(id=>{const o=byId(id);if(!o?.mod)return;const e=expand(o),bk=JSON.stringify(o);o.v=e.v;o.f=e.f;o.fc=e.fc;o.vc=e.vc;delete o.mod;weld(o);if(!o.f.length){Object.assign(o,JSON.parse(bk));toast('Wynik byłby pusty (bryła pokrywa się z własnym odbiciem). Nic nie zmieniono.')}});update()}
+function setMod(fn){keep();picked.forEach(id=>{const o=byId(id);if(o)fn(ensureMod(o))});update()}
 function modOps(){if(![...picked].some(isMesh))return[];const X=['x','y','z'];return[...X.map(a=>['Modyfikator: Lustro '+a.toUpperCase(),()=>setMod(m=>m['m'+a]=!m['m'+a])]),['Modyfikator: Szereg +1',()=>setMod(m=>{if(m.n<2){const b=bounds([...picked].find(isMesh));m.d=[b.max.x-b.min.x+.05,0,0]}m.n=Math.min(12,m.n+1)})],['Modyfikator: Szereg −1',()=>setMod(m=>m.n=Math.max(1,m.n-1))],...([...picked].some(id=>byId(id)?.mod)?[['Zastosuj modyfikatory',applyMods]]:[])]}
-const DICT={Obiekt:['▣','Cały obiekt: przesuwanie, obrót, skala'],Edycja:['✎','Ściany, krawędzie i punkty siatki'],Rzeźba:['✋','Rzeźbienie pędzlami'],Glinka:['●','Miękkie bryły, które się zlewają'],Maluj:['🖌','Kolory, tekstury i materiały'],Lista:['☰','Lista obiektów: nazwy, ukrywanie, blokada'],Cofnij:['↶','Cofnij (Ctrl+Z)'],Ponów:['↷','Ponów (Ctrl+Shift+Z)'],Przyciąganie:['🧲','Przesuwanie co 0,1 i obrót co 15°'],Wiele:['➕','Zaznaczaj kilka naraz (jak Shift)'],Plik:['📁','Nowy, otwórz, zapisz, eksport'],Przesuń:['✥','Przesuwanie strzałkami (G)'],Obróć:['⟳','Obracanie strzałkami (R)'],Skaluj:['⤢','Skalowanie strzałkami (S)'],Kopiuj:['⧉','Kopiuj zaznaczone (Shift+D)'],Usuń:['🗑','Usuń zaznaczone (Delete)'],Ściana:['◼','Zaznaczaj ściany'],Krawędź:['╱','Zaznaczaj krawędzie'],Punkt:['•','Zaznaczaj punkty'],Wyciągnij:['⇧','Wyciągnij zaznaczone (E)'],'Wstaw ścianę':['▢','Mniejsza ściana wewnątrz (I)'],'Loop Cut':['⫴','Tnie pętlę przez zaznaczoną krawędź'],Bridge:['⥂','Łączy dwie ściany tunelem'],'Scal punkty':['⊙','Scala zaznaczone punkty w jeden (M)'],Rozpuść:['✂','Usuwa krawędź i łączy ściany'],Wypełnij:['⬛','Zamyka otwór ścianą (F)'],Duplikuj:['⧉','Kopiuje zaznaczone ściany (Shift+D)'],Pętla:['⭕','Zaznacz pętlę krawędzi'],Połączone:['🔗','Zaznacz całą połączoną geometrię (L)'],Rozszerz:['⊕','Rozszerz zaznaczenie'],Zmniejsz:['⊖','Zmniejsz zaznaczenie'],'Odwróć zazn.':['⇄','Odwróć zaznaczenie'],'Odwróć normalne':['⇅','Odwróć kierunek ścian'],'Przelicz normalne':['⟲','Ustaw ściany na zewnątrz'],'Zaokrąglij krawędzie':['◜','Fazuje zaznaczone krawędzie'],Podziel:['▦','Zagęszcza siatkę lub zaznaczone ściany'],Subdivide:['◍','Zagęszcza i wygładza'],'Shade Smooth':['◐','Gładkie cieniowanie'],'Shade Flat':['◑','Płaskie cieniowanie'],'Rozłącz zaznaczone':['⎘','Zaznaczone ściany jako osobny obiekt (P)'],'Usuń zaznaczone':['✖','Usuwa zaznaczone elementy'],'Zaznacz wszystko':['☑','Zaznacz wszystko (A)'],Odznacz:['☐','Odznacz wszystko'],'Połącz (Join)':['⊞','Łączy zaznaczone obiekty (J)'],'Zamień na glinkę':['●','Zamienia siatkę w miękką glinkę'],'Zamień na siatkę':['▦','Zamienia glinkę w siatkę do edycji'],'Nowa glinka':['✚','Następna bryła zacznie osobną glinkę'],Wycinaj:['✂','Ta bryła robi otwór w glince'],Lustro:['⇋','Odbicie po osi'],'Ostre krawędzie':['◆','Twarde łączenie i rogi'],Grupuj:['⛓','Zaznaczenie jednego zaznacza wszystkie'],Rozgrupuj:['⛓','Rozdziela grupę'],Wypukły:['▲','Wypycha powierzchnię'],Wklęsły:['▼','Wciska powierzchnię'],Wygładź:['≈','Wygładza nierówności'],Spłaszcz:['▬','Spłaszcza do średniej płaszczyzny'],Napompuj:['◉','Pompuje wzdłuż normalnych'],Glina:['◍','Dokłada materiał jak glina'],Ściśnij:['⇥','Ściąga do środka pędzla'],Bruzda:['〰','Wycina wąską bruzdę'],Skrobak:['⌫','Zdrapuje wystające'],Maska:['▩','Chroni przed rzeźbieniem'],'Odwróć działanie':['↕','Pędzel działa odwrotnie'],'Zagęść siatkę':['▦','Więcej punktów do rzeźbienia'],Pędzel:['🖌','Maluje po powierzchni'],Gumka:['🧽','Przywraca oryginalny kolor'],Pipeta:['💧','Pobiera kolor z modelu'],Symetria:['⇋','Maluje symetrycznie'],'Cały obiekt':['▣','Wypełnia cały obiekt kolorem'],Proporcjonalnie:['〰','Sąsiednie punkty idą łagodnie za zaznaczonymi'],'Symetria X':['⇋','Ruch odbija się na drugiej stronie'],Plastik:['◻','Materiał: plastik'],Metal:['◼','Materiał: metal'],Drewno:['◼','Materiał: drewno'],Kamień:['◼','Materiał: kamień'],Szkło:['◻','Materiał: szkło'],Guma:['◼','Materiał: guma']};
-function decorate(){document.querySelectorAll('button').forEach(b=>{if(b.dataset.d)return;const t=b.textContent.replace(/^\+ /,'').trim(),e=DICT[t];if(!e)return;b.dataset.d=1;b.title=e[1];b.textContent=(b.textContent.startsWith('+ ')?'+ ':'')+e[0]+' '+t})}
-var pend=0;new MutationObserver(()=>{if(!pend){pend=1;requestAnimationFrame(()=>{pend=0;decorate()})}}).observe(document.body,{childList:true,subtree:true});
-update();frame();
+
+/* ===== narzędzia Edycji działają na wszystkich edytowanych obiektach naraz ===== */
+function multiOp(fn,all){let ids=[...new Set(marks.map(m=>m.o))];if(!ids.length&&all){ids=st.objs.filter(o=>picked.has(o.id)).map(o=>o.id);if(!ids.length&&st.objs[sel])ids=[st.objs[sel].id]}
+ids=ids.filter(id=>byId(id)&&free(id));if(!ids.length)return note('Najpierw coś zaznacz.');const snapJ=JSON.stringify(st),all0=marks,sub0=sub;
+batch={touched:false,out:[],msg:'',any:false};const B0=batch,keepMarks=[];
+ids.forEach(id=>{marks=all0;batch.touched=false;batch.setCalled=false;const mine=all0.filter(m=>m.o===id);sel=st.objs.findIndex(o=>o.id===id);sub=mine.length?mine[mine.length-1]:null;
+try{fn()}catch(e){console.error(e)}if(batch.touched)B0.any=true;else keepMarks.push(...mine)});
+batch=null;if(!B0.any){marks=all0;sub=sub0;if(B0.msg)toast(B0.msg);return}
+redo=[];hist.push(snapJ);if(hist.length>50)hist.shift();marks=[...B0.out,...keepMarks];sub=marks.at(-1)||null;if(sub)sel=st.objs.findIndex(o=>o.id===sub.o);update()}
+function setMarks(list){if(batch){batch.touched=true;batch.out.push(...list);list.forEach(m=>picked.add(m.o));return}marks=list;sub=list[list.length-1]||null;list.forEach(m=>picked.add(m.o));if(sub)sel=st.objs.findIndex(o=>o.id===sub.o);update()}
+const WR=(f,all)=>function(...a){if(batch)return f(...a);let r;multiOp(()=>{r=f(...a)},all);return r};
+grow=WR(grow,1);loopCut=WR(loopCut,0);bridge=WR(bridge,0);mergeV=WR(mergeV,0);dissolve=WR(dissolve,0);fill=WR(fill,1);dupGeo=WR(dupGeo,0);flip=WR(flip,1);recalc=WR(recalc,1);bevel=WR(bevel,1);divide=WR(divide,1);removeSel=WR(removeSel,0);edgeLoop=WR(edgeLoop,0);
+update();frame();frameAll();
 (async()=>{dl=await window.claude?.use?.('downloads')||null;if(!dl&&!window.claude)dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}};ui()})();
 </script></body></html>
